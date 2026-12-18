@@ -23,6 +23,9 @@ try {
   await insecure.goto("http://exile.test/");
   await expect(insecure.getByText(/Sign-in requires HTTPS/)).toBeVisible();
   await expect(insecure.locator("input")).toHaveCount(0);
+  // Fonts and the favicon can still be in flight when the HTTPS guard renders.
+  // Finish the mocked requests before disposing their response bodies.
+  await insecure.unrouteAll({ behavior: "wait" });
   await insecure.close();
   const page = await browser.newPage({ serviceWorkers: "block" });
   let reads = 0;
@@ -179,6 +182,7 @@ try {
   await page.getByText("Sign out").click();
   await expect(page.getByText("Sign in")).toBeVisible({ timeout: 8000 });
   await expect(page.getByText("Private Orb")).toHaveCount(0);
+  await page.unrouteAll({ behavior: "wait" });
   console.log(
     "Cloud bundle passed simulated sign-in, gated reads, write and sign-out",
   );
