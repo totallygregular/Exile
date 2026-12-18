@@ -166,7 +166,7 @@ function Overlay({ m }: { m: Modal }) {
     case "item":
       return <ItemDialog id={m.id} />;
     case "currency":
-      return <CurrencyDialog id={m.id} name={m.name} />;
+      return <CurrencyDialog id={m.id} name={m.name} league={m.league} />;
     case "plan":
       return <PlanDialog id={m.id} draft={m.draft} />;
   }

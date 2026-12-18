@@ -16,6 +16,7 @@ __pycache__/
 !package*.json
 !tsconfig.json
 !public/passives-1_0.json
+!public/stash-index.json
 poe_api_response*
 test-results/
 playwright-report/

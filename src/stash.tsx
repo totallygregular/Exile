@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Plus, Archive, History, ChevronRight, Diamond } from "lucide-react";
+import {
+  Plus,
+  Archive,
+  History,
+  ChevronRight,
+  Diamond,
+  LayoutGrid,
+  List,
+} from "lucide-react";
 import {
   useApp,
   Dialog,
@@ -12,16 +20,37 @@ import {
   Empty,
   Sprite,
 } from "./ui";
-import { character, parseItem, date, orbs, type Item } from "./domain";
+import { character, parseItem, date, type Item } from "./domain";
 import { Currency } from "./overview";
+import { standard } from "./stash-model";
+import {
+  CurrencyBoard,
+  ItemGrid,
+  ItemPreview,
+  UniqueGallery,
+  Index,
+} from "./stash-view";
 
-export function CurrencyDialog({ id, name }: { id?: string; name?: string }) {
+export function CurrencyDialog({
+  id,
+  name,
+  league,
+}: {
+  id?: string;
+  name?: string;
+  league?: string;
+}) {
   const { balances, save, defaultLeague, sorted } = useApp();
   const e = balances.find((e) => e.subject === id);
   const [d, set] = useState(
     e
       ? { ...e.data, reason: "" }
-      : { league: defaultLeague, name: name || "", amount: 0, reason: "" },
+      : {
+          league: league || defaultLeague,
+          name: name || "",
+          amount: 0,
+          reason: "",
+        },
   );
   const current = balances.find(
     (x) => x.data.name === d.name.trim() && x.data.league === d.league.trim(),
@@ -49,7 +78,7 @@ export function CurrencyDialog({ id, name }: { id?: string; name?: string }) {
             onChange={(ev) => set({ ...d, name: ev.target.value })}
           />
           <datalist id="orbs">
-            {orbs.map((n) => (
+            {standard.map((n) => (
               <option key={n}>{n}</option>
             ))}
           </datalist>
@@ -65,7 +94,7 @@ export function CurrencyDialog({ id, name }: { id?: string; name?: string }) {
             required
             type="number"
             min="0"
-            defaultValue={d.amount}
+            defaultValue={e ? d.amount : ""}
             onChange={(ev) => set({ ...d, amount: ev.target.valueAsNumber })}
           />
         </label>
@@ -119,7 +148,7 @@ export function ItemDialog({ id }: { id?: string }) {
           save("item", d, e);
         }}
       >
-        <div className="pair">
+        <div className={e ? "pair editing-stash" : "pair"}>
           <div className="stack">
             <LeagueInput
               value={d.league}
@@ -184,20 +213,7 @@ export function ItemDialog({ id }: { id?: string }) {
             )}
           </div>
           {p ? (
-            <article className="tooltip" data-rarity={p.rarity}>
-              <h3>
-                {p.name}
-                {p.name !== p.base && <small>{p.base}</small>}
-              </h3>
-              <small>
-                {p.rarity} · {p.category}
-              </small>
-              {p.blocks.map((b, i) => (
-                <p key={i} className={b === "Corrupted" ? "red" : ""}>
-                  {b}
-                </p>
-              ))}
-            </article>
+            <ItemPreview p={p} />
           ) : (
             <Empty>
               {d.raw
@@ -212,8 +228,13 @@ export function ItemDialog({ id }: { id?: string }) {
   );
 }
 export function Stash({ initial }: { initial?: string }) {
-  const { league, items, show, sorted } = useApp();
+  const { league, items, show, sorted, defaultLeague, leagues } = useApp();
   const [tab, change] = useState(initial === "currency" ? "Currency" : "Items");
+  const [lists, setLists] = useState<Record<string, boolean>>({});
+  const visual = !lists[tab];
+  const [moneyLeague, setMoneyLeague] = useState("");
+  const scope =
+    league || (leagues.includes(moneyLeague) ? moneyLeague : defaultLeague);
   const [q, search] = useState(""),
     [state, filter] = useState("All states"),
     [order, sort] = useState("Recent"),
@@ -251,10 +272,30 @@ export function Stash({ initial }: { initial?: string }) {
             choose("All types");
           }}
         />
+        <div className="inspect-switch">
+          <button
+            aria-pressed={visual}
+            onClick={() => setLists({ ...lists, [tab]: false })}
+          >
+            <LayoutGrid />
+            Stash tab
+          </button>
+          <button
+            aria-pressed={!visual}
+            onClick={() => setLists({ ...lists, [tab]: true })}
+          >
+            <List />
+            List
+          </button>
+        </div>
         <button
           className="primary"
           onClick={() =>
-            show({ type: tab === "Currency" ? "currency" : "item" })
+            show(
+              tab === "Currency"
+                ? { type: "currency", league: visual ? scope : undefined }
+                : { type: "item" },
+            )
           }
         >
           <Plus />
@@ -263,13 +304,27 @@ export function Stash({ initial }: { initial?: string }) {
       </div>
       {tab === "Currency" ? (
         <>
-          <Currency />
+          {visual ? (
+            <Index>
+              {(index) => (
+                <CurrencyBoard
+                  index={index}
+                  league={scope}
+                  choose={setMoneyLeague}
+                />
+              )}
+            </Index>
+          ) : (
+            <Currency />
+          )}
           <Panel icon={History} title="Transactions">
             <div className="activity">
               {sorted.map(
                 (e) =>
                   e.kind === "currency" &&
-                  (!league || e.data.league === league) && (
+                  (visual
+                    ? e.data.league === scope
+                    : !league || e.data.league === league) && (
                     <button
                       key={e.id}
                       onClick={() => show({ type: "currency", id: e.subject })}
@@ -295,59 +350,85 @@ export function Stash({ initial }: { initial?: string }) {
             tab === "Uniques" ? "Unique collection" : "Equipment, jewels & gems"
           }
         >
-          <div className="toolbar">
-            <Filter
-              value={q}
-              onChange={search}
-              placeholder="Search items, modifiers or location"
-            />
-            <Select
-              label="Item type"
-              value={category}
-              onChange={choose}
-              options={[
-                "All types",
-                ...new Set(list.flatMap((x) => [x.p.rarity, x.p.category])),
-              ]}
-            />
-            <Select
-              value={state}
-              onChange={filter}
-              options={["All states", "Available", "Equipped", "Reserved"]}
-              label="State"
-            />
-            <Select
-              value={order}
-              onChange={sort}
-              label="Sort items"
-              options={["Recent", "Name", "Rarity"]}
-            />
-          </div>
-          {rows.map(({ e, p }) => (
-            <button
-              key={e.id}
-              className="goal"
-              data-rarity={p.rarity}
-              onClick={() => show({ type: "item", id: e.subject })}
-            >
-              <Diamond />
-              <span>
-                <b>{p.name}</b>
-                <small>
-                  {p.base} · {p.category} · {e.data.league} · {e.data.location}
-                </small>
-              </span>
-              <span>
-                {e.data.state}
-                <small>{e.data.target}</small>
-              </span>
-              <ChevronRight />
-            </button>
-          ))}
-          {!rows.length && (
-            <Empty>
-              No matching items. Paste a copied item to add it here.
-            </Empty>
+          {visual && tab === "Uniques" ? (
+            <Index>
+              {(index) => (
+                <UniqueGallery key={league} index={index} list={list} />
+              )}
+            </Index>
+          ) : (
+            <>
+              <div className="toolbar">
+                <Filter
+                  value={q}
+                  onChange={search}
+                  placeholder="Search items, modifiers or location"
+                />
+                <Select
+                  label="Item type"
+                  value={category}
+                  onChange={choose}
+                  options={[
+                    "All types",
+                    ...new Set(list.flatMap((x) => [x.p.rarity, x.p.category])),
+                  ]}
+                />
+                <Select
+                  value={state}
+                  onChange={filter}
+                  options={["All states", "Available", "Equipped", "Reserved"]}
+                  label="State"
+                />
+                <Select
+                  value={order}
+                  onChange={sort}
+                  label="Sort items"
+                  options={["Recent", "Name", "Rarity"]}
+                />
+              </div>
+              {visual ? (
+                <Index>
+                  {(index) => (
+                    <ItemGrid
+                      key={league}
+                      index={index}
+                      rows={rows}
+                      list={list}
+                    />
+                  )}
+                </Index>
+              ) : (
+                <>
+                  {rows.map(({ e, p }) => (
+                    <button
+                      key={e.id}
+                      className="goal"
+                      data-rarity={p.rarity}
+                      onClick={() => show({ type: "item", id: e.subject })}
+                    >
+                      <Diamond />
+                      <span>
+                        <b>{p.name}</b>
+                        <small>
+                          {p.base} · {p.category} · {e.data.league} ·{" "}
+                          {e.data.location}
+                        </small>
+                      </span>
+                      <span>
+                        {e.data.state}
+                        <small>{e.data.target}</small>
+                      </span>
+                      <ChevronRight />
+                    </button>
+                  ))}
+                  {!rows.length && (
+                    <Empty>
+                      No matching items. Paste a copied item to add it here.
+                    </Empty>
+                  )}
+                </>
+              )}
+            </>
           )}
         </Panel>
       )}

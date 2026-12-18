@@ -34,6 +34,7 @@ export default defineConfig(({ mode }) => {
           globPatterns: [
             "**/*.{html,css,js,png,webp,svg,woff2}",
             "passives-*.json",
+            "stash-index.json",
           ],
           navigateFallbackDenylist: [/^\/api\//],
         },

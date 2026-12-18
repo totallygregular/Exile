@@ -127,7 +127,7 @@ test("manual stash and ledger on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await button(page, "Stash").click();
   await button(page, "Uniques").click();
-  await page.getByText("Everlasting Gaze").click();
+  await page.getByRole("button", { name: /Everlasting Gaze · / }).click();
   await fit(page);
   await button(page, "Cancel").click();
   await button(page, "Items").click();
@@ -148,17 +148,17 @@ test("manual stash and ledger on mobile", async ({ page }) => {
   await page
     .getByPlaceholder("Search items, modifiers or location")
     .fill("Knot");
-  await page.getByText("Test Knot").click();
+  await page.getByRole("button", { name: /Test Knot · Reserved/ }).click();
   await page.getByLabel("Item state").selectOption("Equipped");
   await button(page, "Save item").click();
-  await expect(page.getByText("Test Knot")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Test Knot/ })).toHaveCount(0);
   await button(page, "Currency").click();
   await button(page, "Add balance").click();
   await page.getByRole("dialog").getByLabel("Currency").fill("Custom orb");
   await page.getByRole("spinbutton", { name: "New balance" }).fill("42");
   await page.getByLabel("Reason").fill("Test count");
   await button(page, "Save balance").click();
-  await page.locator(".money").getByText("Custom orb").click();
+  await button(page, "Custom orb · 42").click();
   await page.getByRole("spinbutton", { name: "New balance" }).fill("41");
   await page.getByLabel("Reason").fill("Purchase");
   await button(page, "Save balance").click();
@@ -244,6 +244,7 @@ test("mobile dashboard shortcuts, league changes, history and attachments", asyn
   await page.getByText("Balance history").click();
   await expect(page.getByRole("dialog")).toContainText("Initial count");
   await button(page, "Cancel").click();
+  await button(page, "List").click();
   await button(page, "Balance").click();
   await button(page, "Close").click();
   await page.locator("nav").getByText("Build Lab").click();

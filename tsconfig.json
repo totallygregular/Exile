@@ -18,6 +18,8 @@
     "src/campaign.test.ts",
     "src/inspector.test.ts",
     "tests/inspector.spec.ts",
+    "tests/stash.spec.ts",
+    "src/stash.test.ts",
     "tests/campaign.spec.ts",
     "tests/architect.spec.ts",
     "src/domain.test.ts",

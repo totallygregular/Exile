@@ -51,6 +51,16 @@ Rebuild after frontend changes. Restart after Python or worker settings changes.
 4. **Build Lab** stores experiments, goals, budgets and missing purchases. Link only official trade URLs. Import a JSON PoE2 `.build`, PoB XML or compressed export code. The preview summarizes readable sections and keeps the original text as a downloadable attachment. Review attached files for private information before saving. Limits are 1.5 million characters of source and 5 MB decompressed for codes. Mark plans **Active** to display them on Overview.
 5. Character data and PoB simulations are separate. The optional **PoB simulation** control reads the active GUI through the existing `Documents\PoB2\upstream\client.py` bridge. Set `EXILE_POB_BRIDGE` if that checkout moves. Verify the active build before using numbers. Missing tree labels fall back to node IDs and class codes. No PoB OAuth tokens are read.
 
+## Visual stash
+
+Use **Stash tab** or **List** in Items, Uniques and Currency. Hover or keyboard-focus a slot for details. Tap or select a recorded item to see the full entry and editing controls. Only an explicit save changes your records. These are manual records. Character imports do not synchronise an in-game stash.
+
+- **Items** packs equipment, jewels, gems and other copied items into a grid. The desktop layout uses 12 columns with 8 on small screens. Use locations like `Gear · A4` and `Gear · B1` to group entries under Gear. Inventory sizes come from the index where available. The grid arranges items for display and preserves the location text.
+- **Uniques** shows recorded copies first, with separate entries for duplicate rolls. Browse the dimmed reference catalogue by family, name or base. **No entry** means there is no matching manual record in the selected leagues. The index can include legacy items and omit newer ones.
+- **Currency** shows one league at a time. Roman numerals distinguish crafting tiers. Select an empty slot to start a balance or a recorded slot for details and history. A dash means unknown. A recorded zero stays visible. Large stacks use compact labels with exact values in the details. Custom currencies appear below the fixed groups.
+
+The app caches a public item index built from [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2/tree/a025aebee21c7cda8076186806df482bba791204/renderer/public/data/en). See the [notice](public/stash-license.txt). Run `uv run python scripts/stash_index.py` to regenerate it from the verified public source. Name matching runs locally. The browser requests visible artwork from static game CDN links with the page referrer suppressed. Unavailable illustrations use symbols. No account data is bundled in the index.
+
 ## Character inspector
 
 Open **Characters** and select an import. The visual views are read-only. Use **List** in each tab to return to the original inspector.

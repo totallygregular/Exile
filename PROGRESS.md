@@ -9,6 +9,7 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Account overview, roster and inspector
 - [x] Visual loadout, linked supports and interactive 1.0 passive map with optional guide overlay, touch details and list views
 - [x] Manual league stash, currency ledger, build lab and file support
+- [x] Visual stash grid, unique catalogue and per-league currency slots with keyboard, touch and list access
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests
 - [x] Six-act campaign checklist, per-character journal progress, milestone guide and equipment, support and passive comparisons

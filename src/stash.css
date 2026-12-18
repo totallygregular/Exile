@@ -1,0 +1,544 @@
+.vault-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(295px, 1fr);
+  gap: clamp(14px, 2vw, 32px);
+  padding: 20px 24px 26px;
+  align-items: start;
+  background: radial-gradient(ellipse at 23% 30%, #28231d45, transparent 68%);
+}
+.vault-body > div {
+  min-width: 0;
+}
+.vault-tools,
+.vault-pager,
+.stash-tabs,
+.stash-meta,
+.vault-guide span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.vault-tools {
+  justify-content: space-between;
+  margin-bottom: 12px;
+  min-height: 32px;
+}
+.stash-tabs {
+  gap: 5px;
+}
+.stash-tabs button,
+.vault-pager button {
+  border: 1px solid var(--rule);
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #121317;
+  color: var(--muted);
+  font-size: 0.93rem;
+  line-height: 1.2;
+  min-height: 35px;
+  overflow-wrap: anywhere;
+}
+.vault-pager {
+  font-variant-numeric: tabular-nums;
+  gap: 10px;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+.vault-pager button {
+  padding: 4px 7px;
+}
+.vault-pager button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+.stash-tabs button:hover,
+.vault-pager button:enabled:hover {
+  color: var(--ink);
+  background: #2c241e;
+}
+.stash-tabs button[aria-pressed="true"] {
+  background: linear-gradient(165deg, #493521, #221d16);
+  border-color: #90734b;
+  color: #ffd38c;
+}
+.vault-aside {
+  position: sticky;
+  top: 14px;
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #735c3b #131416;
+  overflow-wrap: anywhere;
+  border: 1px solid #4e4030;
+  background: linear-gradient(155deg, #1b1816, #0c0d10 80%);
+  box-shadow:
+    inset 0 0 0 3px #0e0f11,
+    inset 0 0 0 4px #c2955317;
+  text-align: center;
+}
+.vault-aside .tooltip {
+  border: 0;
+  border-block: 1px solid var(--rarity, #756041);
+  background: #090b0e;
+}
+.vault-aside .tooltip h3 {
+  padding: 16px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--rarity, #b59355) 18%, transparent),
+    transparent
+  );
+  margin: -16px -16px 12px;
+  border-bottom: 1px solid var(--thin);
+}
+.vault-aside .tooltip h3 small {
+  font-family: "Source Sans 3 Variable", sans-serif;
+  font-size: 1.05rem;
+  font-weight: 450;
+}
+.vault-meta,
+.vault-hint,
+.stash-location,
+.stash-meta {
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.vault-hint {
+  margin-top: 13px;
+  text-align: center;
+}
+.stash-location,
+.stash-meta {
+  padding: 13px 15px;
+}
+.stash-meta {
+  justify-content: space-between;
+}
+.stash-meta strong {
+  color: var(--gold);
+  font-weight: 550;
+}
+.vault-guide {
+  padding: 30px;
+  display: grid;
+  gap: 15px;
+  text-align: left;
+  color: #c2b9a8;
+}
+.vault-guide > svg,
+.empty-tray > svg {
+  color: #bc945d;
+  width: 38px;
+  height: 38px;
+}
+.vault-guide span {
+  color: var(--gold);
+}
+.item-tray,
+.collection-tray,
+.coin-board {
+  background: #0a0b0e;
+  border: 1px solid #755832;
+  box-shadow:
+    0 0 0 2px #08090a,
+    0 0 0 3px #55422c,
+    inset 0 0 35px #03030490;
+}
+.item-tray {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+  aspect-ratio: var(--columns) / 12;
+  background-image:
+    linear-gradient(to right, #473b2d9c 1px, transparent 1px),
+    linear-gradient(to bottom, #473b2d9c 1px, transparent 1px),
+    radial-gradient(ellipse, #211d1966, transparent);
+  background-size:
+    calc(100% / var(--columns)) calc(100% / 12),
+    calc(100% / var(--columns)) calc(100% / 12),
+    100% 100%;
+  max-width: 720px;
+  margin: auto;
+}
+.item-tray > button,
+.collection-tray button,
+.coin-tray button {
+  position: relative;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 0;
+}
+.item-tray > button {
+  margin: 1px;
+  background: radial-gradient(
+    ellipse,
+    color-mix(in srgb, var(--rarity, #ab9568) 16%, #131316),
+    #0a0a0d
+  );
+  border: 1px solid color-mix(in srgb, var(--rarity, #ab9568) 50%, #151313);
+}
+.item-tray > button img,
+.unique-art img,
+.coin-box img,
+.vault-display img {
+  position: absolute;
+  inset: 3%;
+  width: 94%;
+  height: 94%;
+  object-fit: contain;
+  filter: drop-shadow(1px 3px 3px #000);
+  pointer-events: none;
+}
+.vault-body .stash-fallback {
+  height: 48%;
+  width: 48%;
+  max-width: 54px;
+  max-height: 54px;
+  opacity: 0.72;
+}
+.item-tray > button:is(:hover, [aria-pressed="true"]),
+.collection-tray button:is(:hover, [aria-pressed="true"]),
+.coin-tray button:is(:hover, [aria-pressed="true"]) .coin-box {
+  border-color: #f0c47c;
+  box-shadow:
+    inset 0 0 20px #ffcf8736,
+    0 0 7px #9765276b;
+  z-index: 1;
+}
+.item-tray > button:is(:hover, [aria-pressed="true"]) img,
+.collection-tray button:hover img,
+.coin-tray button:is(:hover, [aria-pressed="true"]) img {
+  filter: brightness(1.18) drop-shadow(0 0 6px #cf944d60);
+  opacity: 1;
+}
+.item-tray > button b,
+.coin-box strong {
+  position: absolute;
+  top: 0;
+  left: 1px;
+  line-height: 1;
+  font-size: 1rem;
+  color: #fff4dd;
+  font-weight: 650;
+  text-shadow:
+    0 1px 2px black,
+    1px 0 3px black,
+    -1px 0 2px black;
+}
+.stash-badge {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #0f0f10ed;
+  color: #efc381;
+  border: 1px solid #8e713d;
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+.stash-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.empty-tray {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #100f0ef5;
+  width: min(360px, 88%);
+  box-shadow:
+    0 0 0 4px #0a0a0b,
+    0 0 45px 20px #090a0ccd;
+  border: 1px solid #55432d;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  padding: 24px 16px;
+  gap: 10px;
+}
+.empty-tray small {
+  max-width: 245px;
+}
+.empty-tray button {
+  margin-top: 8px;
+}
+.gallery-body .vault-tools {
+  margin: 12px 0;
+}
+.collection-tray {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  padding: 5px;
+}
+.collection-tray:empty {
+  display: none;
+}
+.collection-tray button {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 7px;
+  padding: 6px 3px 8px;
+  background: radial-gradient(ellipse at 50% 38%, #392b20, #131212 80%);
+  border: 1px solid #846037;
+  color: #ffbd7f;
+  font-size: 0.91rem;
+  line-height: 1.15;
+}
+.collection-tray .unrecorded {
+  background: radial-gradient(ellipse at 50% 38%, #212326, #101114 85%);
+  border-color: #36312a;
+  color: #bbb6aa;
+}
+.collection-tray .unrecorded img {
+  opacity: 0.55;
+  filter: grayscale(0.68) drop-shadow(0 3px 3px #000);
+}
+.collection-tray .unrecorded[aria-pressed="true"] img,
+.collection-tray .unrecorded:hover img {
+  opacity: 1;
+  filter: none;
+}
+.unique-art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: clamp(84px, 7.8vw, 127px);
+  position: relative;
+}
+.vault-reference {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 25px 16px;
+  gap: 9px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.vault-reference h3 {
+  font-size: 1.21rem;
+  color: #f8aa65;
+}
+.vault-display {
+  width: 100%;
+  height: 185px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse closest-side, #c1904725, transparent);
+  margin-bottom: 11px;
+}
+.vault-reference p {
+  margin: 8px 0;
+  padding: 15px 5px 0;
+  border-top: 1px solid var(--rule);
+  color: #cac2b4;
+  max-width: 100%;
+}
+.vault-reference .vault-display img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.coin-board {
+  background:
+    radial-gradient(ellipse at center, #251f1970, transparent), #0c0d0f;
+  padding: 16px 18px;
+}
+.coin-board section + section {
+  margin-top: 19px;
+}
+.coin-board h3 {
+  color: #d2b987;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 0.98rem;
+  letter-spacing: 0.06em;
+}
+.coin-board h3:before,
+.coin-board h3:after {
+  content: "";
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #765938);
+  flex: 1;
+}
+.coin-board h3:after {
+  transform: scaleX(-1);
+}
+.coin-tray {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px 5px;
+}
+.coin-tray button {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  line-height: 1.1;
+  font-size: 0.9rem;
+  color: #d1c6b4;
+  text-align: center;
+}
+.coin-tray button[aria-pressed="true"] {
+  color: #ffdb9b;
+}
+.coin-box {
+  position: relative;
+  width: min(73px, 90%);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid #725939;
+  background: radial-gradient(ellipse, #362d24, #110f10 75%);
+  box-shadow:
+    inset 0 0 0 2px #070809,
+    inset 0 0 0 3px #5b4c3480,
+    0 0 7px #000;
+  border-radius: 4px;
+}
+.coin-box img {
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+}
+.coin-box .orb {
+  width: 76%;
+  height: 76%;
+}
+.uncounted .coin-box {
+  background: radial-gradient(ellipse, #1e2023, #0c0c0d 80%);
+  border-color: #4b4133;
+}
+.uncounted img,
+.uncounted .orb {
+  opacity: 0.73;
+}
+.coin-box strong {
+  background: #080809be;
+  font-size: clamp(0.77rem, 1.4vw, 0.89rem);
+  white-space: nowrap;
+  padding: 2px 3px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+  border-radius: 2px;
+}
+.uncounted strong {
+  font-size: 0.83rem;
+  color: #cab88f;
+}
+.coin-box i {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font: 550 0.76rem Georgia;
+  color: #fbe0a6;
+  background: #18130dec;
+  border: 1px solid #6c583b;
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+.coin-reference strong {
+  font: 1.42rem Georgia;
+  color: #f6dcad;
+}
+.coin-reference .vault-display {
+  height: 114px;
+}
+.coin-reference h3 {
+  color: var(--gold);
+}
+.coin-reference button {
+  margin: 10px 0;
+}
+.coin-reference .orb {
+  width: 94px;
+  height: 94px;
+}
+@media (max-width: 1100px) {
+  .vault-body {
+    padding: 16px;
+    grid-template-columns: minmax(0, 1.65fr) minmax(270px, 1fr);
+  }
+  .collection-tray {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .coin-tray button {
+    font-size: 0.82rem;
+  }
+  .coin-board {
+    padding: 15px 9px;
+  }
+}
+@media (max-width: 900px), (hover: none) {
+  .vault-body {
+    grid-template-columns: 100%;
+  }
+  .vault-aside {
+    display: none;
+  }
+  .editing-stash .tooltip {
+    order: -1;
+  }
+  .collection-tray {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .vault-tools {
+    justify-content: center;
+  }
+}
+@media (max-width: 650px) {
+  .vault-body {
+    padding: 12px;
+  }
+  .stash-tabs {
+    gap: 4px;
+  }
+  .stash-tabs button {
+    font-size: 0.86rem;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .collection-tray {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .coin-tray {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 3px;
+  }
+  .coin-tray button {
+    font-size: 0.87rem;
+  }
+  .coin-box {
+    width: min(66px, 93%);
+  }
+  .coin-board h3 {
+    font-size: 0.9rem;
+  }
+  .stash-badge {
+    padding: 1px;
+  }
+  .stash-badge svg {
+    width: 10px;
+    height: 10px;
+  }
+  .vault-tools small {
+    font-size: 0.85rem;
+  }
+  .vault-tools {
+    margin-bottom: 7px;
+  }
+  .editing-stash .tooltip {
+    max-height: 45dvh;
+    overflow: auto;
+  }
+}

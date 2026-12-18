@@ -44,6 +44,7 @@ export type Modal = {
   id?: string;
   name?: string;
   draft?: Plan;
+  league?: string;
 };
 export type Show = (m: Modal | null) => void;
 export type Context = ReturnType<typeof account> &
