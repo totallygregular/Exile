@@ -21,5 +21,6 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] GitHub approved the certificate for [poe.gregular.org](https://poe.gregular.org/) and HTTPS enforcement is enabled. Verified the certificate on every resolved IPv4 address.
 - [x] Matched the deployed script to the tested production bundle. Confirmed anonymous visitors received only the sign-in shell with no account requests, including an offline reload. Verified owner validation preceded private reads, inspected the synced character at mobile width, signed out and checked reload and cache isolation.
 - [x] Replayed the registered Codex stdio command from an unrelated directory and matched the private PoB2 response. [Expanded CI checks](https://github.com/totallygregular/Exile/actions/runs/50271761010) passed.
+- [x] Verified HTTP redirects to HTTPS. Checked the 27 published files against the reviewed cloud build. Previewed local PoE2 guides and PoB XML exports in an isolated browser with uploads disabled.
 
 The local regression suite includes a synthetic PoB bridge. Live calculations require the active PoB2 GUI bridge. Mobile and ultrawide checks use browser viewports. Windows startup is opt-in. ChatGPT requires a separate private MCP connection.
