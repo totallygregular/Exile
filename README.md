@@ -2,6 +2,12 @@
 
 A personal Path of Exile 2 PWA with a Windows companion, a local MCP server and optional Supabase replication. PoB2 performs all character downloads. Exile only reads the resulting JSON. Currency and stash entries are manual. The Build Lab never changes a character, the game or PoB.
 
+## Open Exile
+
+- [Hosted app](https://poe.gregular.org/) requires the linked owner's Supabase login. Public registration is closed. On the linked Windows PC, run `uv run python -m exile view-login` from this checkout to view the login privately. The browser holds the session in memory. A reload requires signing in again.
+- [Windows companion](http://127.0.0.1:7321/) runs the importer and handles offline edits. Keep it running for new PoB downloads and queued changes. The hosted app updates automatically while open, or immediately through **Settings → Refresh account**.
+- On Android, open the HTTPS app in Chrome and use the browser menu to install it. Only the app shell is available offline on the hosted site.
+
 ## Start on Windows
 
 Use PowerShell in the checkout. Install Node 22.18+ and uv, then run the following once.
@@ -74,4 +80,4 @@ npm run e2e
 node scripts/test-cloud.mjs
 ```
 
-See [cloud deployment](DEPLOYMENT.md) and [progress](PROGRESS.md) for remaining operations and verification limits.
+See [cloud deployment](DEPLOYMENT.md) and [progress](PROGRESS.md) for release steps and verification limits.
