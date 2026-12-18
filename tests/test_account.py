@@ -30,6 +30,19 @@ def imported(d):
     return s.save("snapshot", key, data, source="pob")
 
 
+def test_campaign_journal_revisions():
+    imported(doc())
+    key = "test-Vaelith"
+    first = s.save("note", key, {"notes": "Keep this", "goals": ["Test"]})
+    before = first["data"]
+    s.save("note", key, {**before, "campaign": ["1-beira"]}, expected=1)
+    with pytest.raises(ValueError):
+        s.save("note", key, before, expected=1)
+    assert s.latest("note")[key]["data"] == {**before, "campaign": ["1-beira"]}
+    with pytest.raises(ValueError):
+        s.save("note", "unknown", {"campaign": ["1-beira"]})
+
+
 def test_private():
     if not imp.RESPONSE.exists():
         pytest.skip("Private PoB2 not on this machine")

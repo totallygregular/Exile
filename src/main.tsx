@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import {
   Compass,
   DraftingCompass,
+  Map as RouteMap,
   Shield,
   Archive,
   FlaskConical,
@@ -41,6 +42,7 @@ import { Inspector, GoalsDialog, Simulation } from "./inspector";
 import { Stash, ItemDialog, CurrencyDialog } from "./stash";
 import { Lab, PlanDialog } from "./lab";
 import { Architect } from "./architect-page";
+import { Campaign } from "./campaign-page";
 
 function Logo() {
   return (
@@ -322,7 +324,14 @@ function App() {
           ? "Cloud sync"
           : "Local sync";
   const last = state.status.lastImport || data.snapshots[0]?.at;
-  const IconList = [Compass, Shield, Archive, FlaskConical, DraftingCompass];
+  const IconList = [
+    Compass,
+    Shield,
+    Archive,
+    FlaskConical,
+    DraftingCompass,
+    RouteMap,
+  ];
   return (
     <AppContext.Provider
       value={{
@@ -451,6 +460,8 @@ function App() {
           <Stash key={id || "items"} initial={id} />
         ) : page === "Architect" ? (
           <Architect />
+        ) : page === "Campaign" ? (
+          <Campaign initial={id} />
         ) : (
           <Lab />
         )}

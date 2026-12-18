@@ -9,6 +9,7 @@ import {
   Network,
   Clock3,
   BookOpen,
+  Map as RouteMap,
   ChevronRight,
 } from "lucide-react";
 import {
@@ -243,6 +244,7 @@ export function GoalsDialog({ id }: { id: string }) {
           save(
             "note",
             {
+              ...e?.data,
               goals: String(data.get("goals"))
                 .split("\n")
                 .map((x) => x.trim())
@@ -354,6 +356,10 @@ export function Inspector({ id }: { id: string }) {
       <div className="toolbar">
         <button onClick={() => go("Characters")}>
           <ArrowLeft /> Roster
+        </button>
+        <button onClick={() => go("Campaign", id)}>
+          <RouteMap />
+          Campaign
         </button>
         {local && (
           <button onClick={() => show({ type: "simulation" })}>

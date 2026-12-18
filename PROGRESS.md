@@ -10,6 +10,8 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Manual league stash, currency ledger, build lab and file support
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests
+- [x] Six-act campaign checklist, per-character journal progress, milestone guide and equipment, support and passive comparisons
+- [x] Fixture checks for character isolation, revision conflicts, permanent rewards, optional steps, search and mobile guide
 - [x] Installable frontend, original art, mobile and ultrawide refinement
 - [x] Automated importer, MCP, PostgreSQL RLS and browser checks
 - [x] CI, gated Pages workflow, runbook and agent instructions

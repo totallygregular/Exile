@@ -1,0 +1,558 @@
+/* Leave space for six destinations on smaller displays. */
+@media (min-width: 881px) and (max-width: 1320px) {
+  .bar nav {
+    gap: clamp(6px, 1.25vw, 16px);
+  }
+  .bar nav button {
+    font-size: 0.94rem;
+    gap: 5px;
+    padding-inline: 0;
+  }
+  .bar {
+    gap: 12px;
+  }
+  .bar .settings button:first-child {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (min-width: 881px) and (max-width: 980px) {
+  .bar nav button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.83rem;
+  }
+}
+@media (max-width: 420px) {
+  .bar nav button {
+    font-size: clamp(0.62rem, 2.8vw, 0.77rem);
+    min-width: 0;
+  }
+}
+.campaign {
+  --green: #92d9c2;
+  --lavender: #b6accf;
+  --pale: #d4dce5;
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.camp-layout,
+.camp-head,
+.camp-row,
+.camp-title,
+.camp-tools {
+  display: grid;
+  align-items: center;
+}
+.camp-head {
+  grid-template-columns: minmax(180px, 1fr) minmax(240px, 1.35fr) minmax(
+      190px,
+      1fr
+    );
+  padding: 15px 22px;
+  gap: 28px;
+}
+.camp-head .primary {
+  font-size: 0.98rem;
+  padding: 11px 12px;
+  flex: 1;
+}
+.camp-jump {
+  display: flex;
+  gap: 8px;
+}
+.camp-jump .outline {
+  display: none;
+}
+.camp-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.camp-shortcuts b {
+  margin-right: 4px;
+  font-family: var(--face);
+  color: var(--gold);
+}
+.camp-shortcuts button {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  min-height: 34px;
+  min-width: 38px;
+  color: var(--muted);
+  font-size: 0.93rem;
+  padding-inline: 8px;
+}
+.camp-shortcuts button:last-child {
+  margin-left: auto;
+}
+.camp-shortcuts button[aria-pressed="true"] {
+  color: #ffda99;
+  border-color: #af8548;
+  background: #b784441b;
+}
+.compact-route .camp-row {
+  padding-block: 7px;
+}
+.compact-route .camp-area {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+}
+.compact-route .camp-area small {
+  font-size: 0;
+  gap: 0;
+  margin: 0;
+}
+.compact-route .camp-task .camp-reward {
+  display: inline;
+  margin-left: 7px;
+}
+.compact-route .camp-area b {
+  font-size: 0.96rem;
+}
+.compact-route .camp-row.optional .camp-area b::after {
+  content: " · Optional";
+  color: var(--lavender);
+  font-weight: 400;
+  font-size: 0.83rem;
+}
+.camp-head .primary svg {
+  flex: none;
+}
+.camp-progress > div,
+.camp-actions,
+.camp-levels,
+.camp-legend,
+.camp-legend span,
+.camp-title small,
+.camp-title small span,
+.camp-tip,
+.camp-undo,
+.camp-area small,
+.camp-next {
+  display: flex;
+  align-items: center;
+}
+.camp-progress {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.camp-progress > div {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.camp-progress strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.camp-progress span {
+  margin-left: auto;
+  color: var(--gold);
+}
+.camp-progress progress {
+  width: 100%;
+  display: block;
+  margin-top: 10px;
+  height: 5px;
+  appearance: none;
+  accent-color: var(--green);
+}
+.camp-progress progress::-webkit-progress-bar {
+  background: #353634;
+}
+.camp-progress progress::-webkit-progress-value {
+  background: var(--green);
+}
+.camp-layout {
+  grid-template-columns: minmax(0, 1.95fr) minmax(310px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.camp-main,
+.camp-side {
+  min-width: 0;
+}
+.camp-tools {
+  grid-template-columns: minmax(180px, 1fr) auto auto auto auto;
+  gap: 6px;
+}
+.camp-tools button,
+.camp-levels button {
+  min-height: 40px;
+  border: 1px solid var(--rule);
+  font-size: 0.92rem;
+  border-radius: 3px;
+  padding: 4px 11px;
+  color: #d5ccbd;
+}
+.camp-tools [aria-pressed="true"],
+.camp-levels [aria-pressed="true"] {
+  color: #ffda99;
+  border-color: #af8548;
+  background: #b784441b;
+}
+.camp-search {
+  position: relative;
+}
+.camp-search svg {
+  position: absolute;
+  left: 12px;
+  top: 11px;
+  color: var(--muted);
+}
+.camp-search input {
+  padding-left: 38px;
+  min-height: 40px;
+}
+.camp-legend {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 13px 3px;
+  font-size: 0.9rem;
+}
+.camp-legend span,
+.camp-area small,
+.camp-title small span {
+  gap: 5px;
+}
+.camp-legend small {
+  margin-left: auto;
+  font-size: 0.84rem;
+}
+.camp-legend svg,
+.camp-area svg,
+.camp-title small svg {
+  width: 14px;
+  height: 14px;
+}
+.campaign .camp-reward {
+  color: var(--green);
+}
+.camp-act + .camp-act {
+  margin-top: 9px;
+}
+.camp-title {
+  width: 100%;
+  grid-template-columns: 68px 1fr auto auto;
+  padding: 13px 18px;
+  text-align: left;
+  gap: 14px;
+}
+.camp-title b {
+  font-family: var(--face);
+  text-transform: uppercase;
+  font-size: 1.05rem;
+}
+.camp-title > span {
+  color: var(--ink);
+  font-size: 1.04rem;
+  font-weight: 540;
+}
+.camp-title small {
+  gap: 18px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.camp-title small span {
+  color: var(--gold);
+}
+.camp-title small > svg {
+  color: var(--green);
+}
+.camp-act.expanded .camp-title > svg {
+  transform: rotate(180deg);
+}
+.camp-act.expanded .camp-title {
+  background: linear-gradient(110deg, #bc843022, transparent);
+}
+.camp-tip,
+.camp-undo {
+  font-size: 0.9rem;
+  color: var(--muted);
+  gap: 16px;
+  padding: 9px 18px;
+  border-top: 1px solid var(--thin);
+  background: #0c0f1388;
+  justify-content: space-between;
+}
+.camp-tip button {
+  flex: none;
+}
+.story {
+  --cue: var(--pale);
+}
+.permanent {
+  --cue: var(--gold);
+}
+.optional {
+  --cue: var(--lavender);
+}
+.camp-legend span,
+.camp-row .camp-area small {
+  color: var(--cue);
+}
+.camp-row {
+  grid-template-columns: 20px minmax(126px, 29%) minmax(0, 1fr);
+  border-top: 1px solid var(--thin);
+  border-left: 3px solid var(--cue);
+  padding: 9px 16px;
+  gap: 13px;
+  cursor: pointer;
+  line-height: 1.3;
+  color: #d2ccc2;
+  scroll-margin-top: 130px;
+}
+.camp-row:hover,
+.camp-row:focus-within {
+  background: #f3c77b0a;
+}
+.camp-row.checked {
+  border-left-color: #608e80;
+}
+.camp-row.checked .camp-area b {
+  text-decoration: line-through;
+}
+.camp-row.checked > span {
+  opacity: 0.66;
+}
+.camp-row input[type="checkbox"] {
+  accent-color: var(--green);
+  margin: 0;
+}
+.camp-area b {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.camp-area small {
+  font-size: 0.81rem;
+  margin-top: 2px;
+}
+.camp-task .camp-reward {
+  display: block;
+  font-size: 0.92rem;
+  margin-top: 3px;
+  font-weight: 530;
+}
+.camp-about {
+  margin-top: 16px;
+  font-size: 0.94rem;
+  color: var(--muted);
+}
+.camp-about p {
+  margin-block: 9px;
+}
+.camp-about a {
+  margin-right: 12px;
+}
+.camp-side {
+  position: sticky;
+  top: 100px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.camp-side .pad p {
+  margin-bottom: 10px;
+}
+.camp-guide,
+.camp-pick {
+  padding: 16px 20px;
+}
+.camp-guide h3 {
+  margin: 3px 0 12px;
+}
+.camp-guide p {
+  white-space: pre-line;
+  margin: 5px 0 12px;
+  color: #cbc6bc;
+  font-size: 0.96rem;
+}
+.camp-levels {
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.camp-levels button {
+  min-width: 42px;
+  min-height: 34px;
+}
+.camp-state {
+  color: var(--green);
+}
+.camp-guide details,
+.camp-actions,
+.camp-next {
+  padding-block: 11px;
+  border-top: 1px solid var(--thin);
+}
+.camp-guide summary {
+  font-size: 1rem;
+}
+.camp-guide details > div,
+.camp-guide small {
+  display: block;
+  margin-top: 6px;
+}
+.camp-guide details > div {
+  padding-top: 6px;
+}
+.camp-next {
+  gap: 9px;
+  font-size: 0.96rem;
+  text-align: left;
+  color: var(--gold);
+  justify-content: flex-start;
+}
+.camp-next svg {
+  flex: none;
+}
+.camp-actions {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 0;
+}
+.camp-date {
+  display: block;
+  margin-top: 12px;
+}
+@media (max-width: 1160px) {
+  .camp-tools {
+    grid-template-columns: 1fr auto auto auto;
+  }
+  .camp-search {
+    grid-column: 1/-1;
+  }
+  .camp-head {
+    gap: 12px;
+  }
+  .camp-progress span {
+    margin-left: 0;
+  }
+}
+@media (max-width: 880px) {
+  .camp-layout {
+    grid-template-columns: 100%;
+  }
+  .camp-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    display: none;
+    order: -1;
+  }
+  .show-guide .camp-side {
+    display: block;
+  }
+  .camp-jump {
+    grid-column: 1/-1;
+  }
+  .camp-jump .outline {
+    display: flex;
+  }
+  .camp-head {
+    grid-template-columns: 1fr 1fr;
+  }
+  .camp-head .primary {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 580px) {
+  .camp-shortcuts {
+    gap: 4px;
+  }
+  .camp-shortcuts b {
+    margin-right: 0;
+  }
+  .camp-shortcuts button {
+    min-width: 0;
+    flex: 1;
+    padding-inline: 4px;
+    min-height: 36px;
+  }
+  .camp-shortcuts button:last-child {
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+  }
+  .camp-jump .outline {
+    padding-inline: 9px;
+  }
+  .compact-route .camp-row {
+    padding-block: 9px;
+  }
+  .camp-row {
+    grid-template-columns: 19px 1fr;
+    gap: 5px 11px;
+    padding: 10px 11px;
+  }
+  .camp-area {
+    display: flex;
+    gap: 4px 8px;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+  .camp-area small {
+    flex: none;
+    font-size: 0.77rem;
+  }
+  .camp-task {
+    grid-column: 2;
+  }
+  .camp-head {
+    grid-template-columns: 100%;
+    padding: 14px;
+  }
+  .camp-title {
+    padding: 12px;
+    gap: 7px;
+    grid-template-columns: 48px 1fr auto auto;
+  }
+  .camp-title > span,
+  .camp-title b {
+    font-size: 0.94rem;
+  }
+  .camp-title small {
+    gap: 6px;
+  }
+  .camp-tip {
+    padding: 9px 13px;
+    align-items: start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .camp-tools button {
+    padding: 4px 6px;
+    font-size: 0.85rem;
+  }
+  .camp-legend {
+    gap: 5px 10px;
+    font-size: 0.8rem;
+  }
+  .camp-legend small {
+    margin-left: 0;
+  }
+  .camp-progress > div {
+    font-size: 0.85rem;
+  }
+  .camp-about {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .camp-tools {
+    gap: 3px;
+  }
+  .camp-tools button {
+    font-size: 0.79rem;
+    padding: 3px 5px;
+  }
+  .camp-guide {
+    padding: 12px;
+  }
+}

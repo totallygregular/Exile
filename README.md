@@ -6,6 +6,14 @@ A personal Path of Exile 2 PWA with a Windows companion, a local MCP server and 
 
 Use [Exile Architect](ARCHITECT.md) to generate and compare PoB2 experiments for an imported character. Open **Architect** in the app or **Compare in Architect** in Build Lab.
 
+Use **Campaign** to track the six-act PoE2 1.0 route. Select a character and pick an act. Each act expands independently. The numbered shortcuts focus one act. The search covers areas, objectives and rewards. Use **Permanent only** for a reward sweep and **Hide done** while playing. The story catch-up button leaves gold and optional steps unchecked. Optional steps never block completion.
+
+Campaign checkmarks belong to the character journal and sync with the account. They are manual. No quest completions are inferred from level or gear. The route includes side areas, returns to town and waypoints. Review the in-app source links and follow the game’s quest markers if an encounter moves. After upgrading an existing checkout, rebuild the web app and restart the Windows companion to pick up support for campaign progress.
+
+For a levelling guide, attach a PoE2 `.build` to a character plan in **Build Lab** and set its stage to **Active**. The guide follows the latest imported level. Use **Guide** on narrow screens. Mark the plan **Complete** when you switch builds. The original attachment stays available in Build Lab.
+
+Optional plan annotations work without changing the original file. In Build guide, start sections with headings like `Level 20 · Upgrade`. In Skill interactions, write each granted skill and its supports on one line separated by `→`. In Research, use lines such as `1 · Node name · From start · #123` to match the one-based route position to a numeric passive ID for the appropriate tree. A matching node ID cannot confirm the selected attribute. Item and skill name matches are reminders only.
+
 - [Hosted app](https://poe.gregular.org/) requires the linked owner's Supabase login. Public registration is closed. On the linked Windows PC, run `uv run python -m exile view-login` from this checkout to view the login privately. The browser holds the session in memory. A reload requires signing in again.
 - [Windows companion](http://127.0.0.1:7321/) runs the importer and handles offline edits. Keep it running for new PoB downloads and queued changes. The hosted app updates automatically while open, or immediately through **Settings → Refresh account**.
 - On Android, open the HTTPS app in Chrome and use the browser menu to install it. Only the app shell is available offline on the hosted site.

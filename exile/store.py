@@ -83,6 +83,7 @@ class Plan(Strict):
 class Note(Strict):
     notes: Text = ""
     goals: list[Name] = Field(default_factory=list, max_length=100)
+    campaign: list[Name] = Field(default_factory=list, max_length=512)
 
 
 MODELS = {"item": Item, "currency": Currency, "plan": Plan, "note": Note}

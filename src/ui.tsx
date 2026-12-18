@@ -35,6 +35,7 @@ export const pages = [
   "Stash",
   "Build Lab",
   "Architect",
+  "Campaign",
 ] as const;
 export type Page = (typeof pages)[number];
 export type Modal = {

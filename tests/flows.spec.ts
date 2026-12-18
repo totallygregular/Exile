@@ -41,7 +41,10 @@ test("installable, activity, sync, export and layout", async ({ page }) => {
     await fit(page);
     await expect(button(page, "Build Lab").first()).toBeVisible();
   }
-  await page.locator(".activity button").first().click();
+  await page
+    .locator(".activity button")
+    .filter({ hasText: "Level 91 → 92" })
+    .click();
   await expect(page.getByText("Character Inspector")).toBeVisible();
   await button(page, "Exile home").click();
   await button(page, "View all").last().click();

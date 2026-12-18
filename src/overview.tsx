@@ -212,8 +212,22 @@ export function Currency({ short = false }) {
 }
 function Activity({ full = false }) {
   const { sorted, history, league, roster, go, show } = useApp();
+  // Checklist ticks are already visible in Campaign. Keep journal edits in the feed.
+  const journal = new Map(
+    sorted
+      .filter((e) => e.kind === "note")
+      .map((e) => [e.subject + "/" + e.version, e.data]),
+  );
   const rows = sorted
     .flatMap((e) => {
+      if (e.kind === "note" && e.data.campaign) {
+        const old = journal.get(e.subject + "/" + (e.version - 1));
+        if (
+          (old?.notes ?? "") === e.data.notes &&
+          JSON.stringify(old?.goals ?? []) === JSON.stringify(e.data.goals)
+        )
+          return [];
+      }
       const base = { at: e.at, id: e.id, source: e.source };
       if (e.kind === "snapshot") {
         const c = character(e),

@@ -40,7 +40,11 @@ const name = z.string().trim().min(1).max(180),
 export const trade = /^https:\/\/(www\.)?pathofexile\.com\/trade2?\//;
 export const edits = {
   currency: z.object({ league: name, name, amount, reason: name }),
-  note: z.object({ notes: text, goals: z.array(name).max(100) }),
+  note: z.object({
+    notes: text,
+    goals: z.array(name).max(100),
+    campaign: z.array(name).max(512).optional(),
+  }),
   item: z
     .object({
       league: name,
