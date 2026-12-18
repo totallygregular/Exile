@@ -3,7 +3,7 @@
 import json
 import os
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
@@ -101,9 +101,9 @@ def currency_key(league, name):
 
 
 @contextmanager
-def connect():
+def connect(path=None):
     HOME.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(DB, timeout=10)
+    db = sqlite3.connect(path or DB, timeout=10)
     db.row_factory = sqlite3.Row
     try:
         with db:
@@ -219,11 +219,23 @@ def status():
         )
 
 
+def _copy_new(src, path):
+    # Reserve a new filename. A sqlite context commits but does not close the handle.
+    try:
+        path.touch(exist_ok=False)
+    except FileExistsError as exc:
+        raise ValueError("Choose a new backup filename") from exc
+    try:
+        with closing(sqlite3.connect(path)) as dest:
+            src.backup(dest)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+
 def backup(path):
-    if path.exists():
-        raise ValueError("Choose a new backup filename")
-    with connect() as db, sqlite3.connect(path) as copy:
-        db.backup(copy)
+    with connect() as db:
+        _copy_new(db, path)
 
 
 def restore(path):
@@ -251,7 +263,7 @@ def restore(path):
                     raise ValueError("Invalid snapshot digest")
             else:
                 MODELS[e["kind"]].model_validate(e["data"])
-        with connect() as db:
+        with connect(":memory:") as db:
             for e in sorted(rows, key=lambda e: e["version"]):
                 insert(db, e)
             for conflict in export.get("conflicts", []):
@@ -259,10 +271,11 @@ def restore(path):
                     "insert into conflicts values(?,?)",
                     (conflict["id"], canonical(conflict)),
                 )
+            db.commit()
+            _copy_new(db, DB)
         return
-    with sqlite3.connect(path) as src:
+    with closing(sqlite3.connect(path)) as src:
         if src.execute("pragma integrity_check").fetchone()[0] != "ok":
             raise ValueError("Corrupt backup")
         src.execute("select id,kind,subject,version,at,data from events limit 1")
-        with sqlite3.connect(DB) as dest:
-            src.backup(dest)
+        _copy_new(src, DB)

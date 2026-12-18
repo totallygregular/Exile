@@ -91,6 +91,8 @@ def test_item_backup(tmp_path, monkeypatch):
     monkeypatch.setattr(s, "DB", tmp_path / "restored")
     s.restore(archive)
     assert s.events() == [e]
+    archive.unlink()
+    s.DB.unlink()
 
 
 def test_web(monkeypatch):
@@ -130,6 +132,11 @@ def test_web_export(tmp_path, monkeypatch):
     assert "events" not in web.account(export["marker"])
     archive.write_text(json.dumps(export))
     monkeypatch.setattr(s, "DB", tmp_path / "restored")
+    broken = tmp_path / "duplicate.json"
+    broken.write_text(json.dumps({"events": export["events"] * 2}))
+    with pytest.raises(s.sqlite3.IntegrityError):
+        s.restore(broken)
+    assert not s.DB.exists()
     s.restore(archive)
     assert s.events() == export["events"]
 

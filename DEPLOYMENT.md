@@ -23,7 +23,9 @@ Only [publishable keys](https://supabase.com/docs/guides/api/api-keys) belong in
 
 ## Pages release
 
-1. Obtain explicit owner approval for public release. Review all staged files for real account data, local paths and credentials. The prepared remote is `https://github.com/totallygregular/Exile.git`. Create only that repository after approval. Keep `totallygregular/Gregular` unchanged. Use no paid options.
+The first public release used [totallygregular/Exile](https://github.com/totallygregular/Exile), the `main` branch and the dedicated project's two publishable build variables. The custom domain is already bound and the CNAME is in place. For subsequent approved releases, check the diff, push the reviewed code, run step 5 and verify step 6. Do not recreate any resources.
+
+1. Obtain explicit owner approval for public release. Review all staged files for real account data, local paths and credentials. Use only `https://github.com/totallygregular/Exile.git`. Keep `totallygregular/Gregular` unchanged. Use no paid options.
 2. Push the reviewed default branch. Run **Exile checks**. Define repository variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` from the dedicated project. In Supabase Auth set the site URL to `https://poe.gregular.org` for launch and restrict redirect URLs to intended destinations.
 3. Set Pages Source to GitHub Actions. Configure and save **poe.gregular.org** as the custom domain in this repository **before DNS**. Verify the saved domain in Pages settings. The [GitHub custom domain guide](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site) describes Actions-based domain configuration.
 4. With separate DNS approval, inspect Porkbun for conflicts. Add only the CNAME host `poe` targeting `totallygregular.github.io`. Stop on any conflicting record. Preserve the apex, www and all unrelated records. Never change nameservers.

@@ -15,6 +15,9 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Verified private import and first sync, owner sign-in and sign-out, and zero pending changes. Linked the local MCP client.
 - [x] Published the reviewed source. [GitHub Actions checks](https://github.com/totallygregular/Exile/actions/runs/50269532329) and [first deployment](https://github.com/totallygregular/Exile/actions/runs/50269588192) passed.
 - [x] Verified Pages domain binding before adding only the approved poe CNAME. Verified the existing 20 DNS entries remained in place and all four authoritative nameservers returned the new record. Set the dedicated Auth site URL to HTTPS.
+- [x] [Deployed HTTPS login guard](https://github.com/totallygregular/Exile/actions/runs/50270462659). Verified the HTTP response exposed no credential fields or data requests before TLS issuance.
+- [x] Restored a real SQLite backup and a hosted JSON export into isolated profiles. Compared every event with the original and removed temporary exports. Closed Windows backup handles explicitly and tested invalid restores.
+- [x] Local checks passed for 7 Python tests including the private import and 20 stdio tools, 5 frontend unit tests, 5 Chromium flows, a simulated cloud build and isolated PostgreSQL access policies.
 - [ ] Verify deployed HTTPS, anonymous sign-in screen and owner access.
 
 The local regression suite includes a synthetic PoB bridge. Live calculations require the active PoB2 GUI bridge. Mobile and ultrawide checks use browser viewports. Windows startup is opt-in. ChatGPT requires a separate private MCP connection.

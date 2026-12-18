@@ -46,6 +46,12 @@ test("installable, activity, sync, export and layout", async ({ page }) => {
   await button(page, "Exile home").click();
   await button(page, "View all").last().click();
   await expect(page.getByRole("dialog")).toBeVisible();
+  await page
+    .getByRole("dialog")
+    .getByText("Lightning Archmage")
+    .first()
+    .click();
+  await expect(page.getByLabel("Plan name")).toHaveValue("Lightning Archmage");
   await button(page, "Close").click();
   await button(page, "Settings").click();
   await button(page, "Retry sync").click();
@@ -86,6 +92,11 @@ test("roster, inspector and character journal", async ({ page }) => {
   await expect(simulation).not.toContainText("Chaos Resist");
   await button(page, "Close").click();
   await page.getByText("Ash Staff").first().click();
+  await page.locator(".slots button").first().focus();
+  await page.locator(".tooltip summary").first().click();
+  await expect(page.locator(".tooltip details").first()).toContainText(
+    "Storm Rune",
+  );
   await button(page, "Skills").click();
   await expect(page.locator(".skills")).toContainText("Acceleration");
   await button(page, "Passives").click();
@@ -93,6 +104,13 @@ test("roster, inspector and character journal", async ({ page }) => {
   await expect(page.locator(".nodes").first()).toContainText("Shock Chance");
   await button(page, "Compare").click();
   await expect(page.getByText(/Level 91 → 92/)).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "From", exact: true })
+    .selectOption({ index: 0 });
+  await page
+    .getByRole("combobox", { name: "To", exact: true })
+    .selectOption({ index: 1 });
+  await expect(page.getByText(/Level 92 → 91/)).toBeVisible();
   await page.getByLabel("Snapshot", { exact: true }).selectOption({ index: 1 });
   await button(page, "Edit journal").first().click();
   await page.getByLabel("Character notes").fill("Playwright note");
@@ -186,7 +204,66 @@ test("build lab file, code, shopping and ownership", async ({ page }) => {
     .fill("interaction");
   await page.getByText("Arc", { exact: true }).click();
   await expect(page.getByLabel("Owned")).toBeChecked();
+  await expect(page.getByLabel("Open trade")).toHaveAttribute(
+    "href",
+    "https://www.pathofexile.com/trade2/search/poe2/Standard",
+  );
+  const exported = page.waitForEvent("download");
+  await button(page, "PoB export.txt").click();
+  expect((await exported).suggestedFilename()).toBe("PoB export.txt");
   await button(page, "Remove item").click();
   await button(page, "Save plan").click();
   await fit(page);
+});
+test("mobile dashboard shortcuts, league changes, history and attachments", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByLabel("League filter").selectOption("Standard");
+  await button(page, "Journal").click();
+  await page.getByLabel(/Goals & upgrades/).fill("Test upgrade");
+  await button(page, "Save changes").click();
+  await expect(
+    page.locator(".goal").getByText("Test upgrade", { exact: false }),
+  ).toBeVisible();
+  await button(page, "Inspect gear").click();
+  await button(page, "Compare").click();
+  await expect(page.getByText(/Download this character again/)).toBeVisible();
+  await fit(page);
+  await button(page, "Overview").click();
+  await page.getByLabel("League filter").selectOption("");
+  await button(page, "Manage").click();
+  await page
+    .locator(".activity button")
+    .filter({ hasText: "Exalted Orb" })
+    .first()
+    .click();
+  await page.getByText("Balance history").click();
+  await expect(page.getByRole("dialog")).toContainText("Initial count");
+  await button(page, "Cancel").click();
+  await button(page, "Balance").click();
+  await button(page, "Close").click();
+  await page.locator("nav").getByText("Build Lab").click();
+  await button(page, "New plan").click();
+  await page.locator("summary").click();
+  const file = page.locator("input[type=file]");
+  await file.setInputFiles({
+    name: "broken.xml",
+    mimeType: "text/xml",
+    buffer: Buffer.from("<bad>"),
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await file.setInputFiles({
+    name: "Frost.xml",
+    mimeType: "text/xml",
+    buffer: Buffer.from(
+      '<PathOfBuilding2><Build level="76" className="Sorceress"/><Notes>Build notes</Notes></PathOfBuilding2>',
+    ),
+  });
+  await expect(page.getByLabel("Plan name")).toHaveValue("Frost");
+  await expect(page.locator("pre")).toContainText("Build notes");
+  await fit(page);
+  await button(page, "Cancel").click();
+  await button(page, "Sync status").click();
+  await button(page, "Close").click();
 });
