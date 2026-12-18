@@ -13,8 +13,8 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] CI, gated Pages workflow, runbook and agent instructions
 - [x] Dedicated Supabase Free project in Sydney, SQL migration, one allowed owner, registration closed and live access policy checks.
 - [x] Verified private import and first sync, owner sign-in and sign-out, and zero pending changes. Linked the local MCP client.
-- [ ] Publish reviewed source and verify hosted CI and Pages domain binding.
-- [ ] Add only the approved poe CNAME after checking for an explicit conflict. Preserve apex, www and wildcard records.
+- [x] Published the reviewed source. [GitHub Actions checks](https://github.com/totallygregular/Exile/actions/runs/50269532329) and [first deployment](https://github.com/totallygregular/Exile/actions/runs/50269588192) passed.
+- [x] Verified Pages domain binding before adding only the approved poe CNAME. Verified the existing 20 DNS entries remained in place and all four authoritative nameservers returned the new record. Set the dedicated Auth site URL to HTTPS.
 - [ ] Verify deployed HTTPS, anonymous sign-in screen and owner access.
 
 The local regression suite includes a synthetic PoB bridge. Live calculations require the active PoB2 GUI bridge. Mobile and ultrawide checks use browser viewports. Windows startup is opt-in. ChatGPT requires a separate private MCP connection.

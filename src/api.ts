@@ -1,9 +1,11 @@
 import { edits, type Kind, type Entry } from "./domain";
 const url = import.meta.env.VITE_SUPABASE_URL,
   key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-export const local =
-  ["127.0.0.1", "localhost"].includes(location.hostname) && !url && !key;
+const loopback = ["127.0.0.1", "localhost"].includes(location.hostname);
+export const local = loopback && !url && !key;
+export const secure = loopback || location.protocol === "https:";
 export const cloud =
+  secure &&
   url &&
   /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) &&
   key?.startsWith("sb_publishable_")
@@ -93,17 +95,15 @@ export async function write(
   if (!subject && kind === "currency" && "name" in data)
     subject = JSON.stringify([data.league, data.name]);
   if (!cloud) return request("save", { kind, subject, data, expected });
-  const { error } = await cloud
-    .from("events")
-    .insert({
-      kind,
-      subject: subject || crypto.randomUUID(),
-      data,
-      version: expected + 1,
-      at: new Date().toISOString(),
-      id: crypto.randomUUID(),
-      source: "web",
-    });
+  const { error } = await cloud.from("events").insert({
+    kind,
+    subject: subject || crypto.randomUUID(),
+    data,
+    version: expected + 1,
+    at: new Date().toISOString(),
+    id: crypto.randomUUID(),
+    source: "web",
+  });
   if (error)
     throw Error(
       error.code === "23505"

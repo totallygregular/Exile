@@ -13,6 +13,17 @@ const server = await preview({
 });
 const browser = await chromium.launch();
 try {
+  const insecure = await browser.newPage({ serviceWorkers: "block" });
+  await insecure.route("http://exile.test/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    await route.fulfill({
+      response: await insecure.request.get("http://127.0.0.1:7350" + path),
+    });
+  });
+  await insecure.goto("http://exile.test/");
+  await expect(insecure.getByText(/Sign-in requires HTTPS/)).toBeVisible();
+  await expect(insecure.locator("input")).toHaveCount(0);
+  await insecure.close();
   const page = await browser.newPage({ serviceWorkers: "block" });
   let reads = 0;
   const owner = "11111111-1111-1111-1111-111111111111";
@@ -74,6 +85,19 @@ try {
   });
   await page.goto("http://127.0.0.1:7350/");
   await expect(page.getByText("Sign in")).toBeVisible();
+  for (const width of [360, 412, 1366, 7680]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <= innerWidth &&
+          [...document.querySelectorAll(".gate .panel, .gate form")].every(
+            (el) => el.scrollWidth <= el.clientWidth + 1,
+          ),
+      ),
+    ).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 1366, height: 768 });
   expect(reads).toBe(0);
   await page.getByLabel("Email").fill("owner@example.test");
   await page.getByLabel("Password").fill("demo-only");
@@ -93,6 +117,20 @@ try {
   await expect(page.getByText("Private Orb")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Sign in")).toBeVisible();
+  await page.getByLabel("Email").fill("owner@example.test");
+  await page.getByLabel("Password").fill("demo-only");
+  await page.getByText("Sign in").click();
+  await page.getByLabel("Settings").click({ timeout: 5000 });
+  await page.route(url + "/auth/v1/logout**", (route) =>
+    route.fulfill({
+      status: 503,
+      headers: { "access-control-allow-origin": "*" },
+      json: { message: "Offline" },
+    }),
+  );
+  await page.getByText("Sign out").click();
+  await expect(page.getByText("Sign in")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText("Private Orb")).toHaveCount(0);
   console.log(
     "Cloud bundle passed simulated sign-in, gated reads, write and sign-out",
   );

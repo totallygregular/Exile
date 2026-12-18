@@ -805,7 +805,8 @@ pre {
   place-items: center;
 }
 .gate .panel {
-  width: min(94%, 410px);
+  width: min(94vw, 25rem);
+  min-width: 0;
   background: #101214f5;
 }
 .gate .brand {

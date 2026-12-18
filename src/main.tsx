@@ -24,7 +24,7 @@ import "@fontsource/cinzel/latin-600.css";
 import "@fontsource/cinzel/latin-500.css";
 import "@fontsource-variable/source-sans-3/index.css";
 import "./style.css";
-import { cloud, local, load, write, request, type State } from "./api";
+import { cloud, local, secure, load, write, request, type State } from "./api";
 import {
   AppContext,
   pages,
@@ -49,6 +49,19 @@ function Logo() {
       </span>
     </span>
   );
+}
+async function signOut() {
+  // A lost connection must not leave the in-memory account visible.
+  if (!navigator.onLine) return location.reload();
+  const timer = setTimeout(() => location.reload(), 4000);
+  try {
+    if ((await cloud?.auth.signOut({ scope: "local" }))?.error)
+      location.reload();
+  } catch {
+    location.reload();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 function SyncDialog() {
   const { status, refresh, sorted, conflicts, demo } = useApp();
@@ -127,7 +140,7 @@ function SyncDialog() {
           than 48 hours are marked stale.
         </small>
         {cloud && (
-          <button onClick={() => cloud?.auth.signOut({ scope: "local" })}>
+          <button onClick={signOut}>
             <LogOut />
             Sign out
           </button>
@@ -166,21 +179,35 @@ function Frame({ children }: { children: ReactNode }) {
 }
 function Login() {
   const [error, set] = useState("");
+  const [busy, wait] = useState(false);
   return (
     <Frame>
-      {!cloud ? (
+      {!secure ? (
+        <p>
+          Sign-in requires HTTPS.{" "}
+          <a href={"https://" + location.host + "/"}>Open the secure site</a>
+        </p>
+      ) : !cloud ? (
         <p>Private account access is not configured.</p>
       ) : (
         <form
           onSubmit={async (ev) => {
             ev.preventDefault();
+            if (busy) return;
+            wait(true);
+            set("");
             const d = new FormData(ev.currentTarget);
-            const { error } = await cloud!.auth.signInWithPassword({
-              email: String(d.get("email")),
-              password: String(d.get("password")),
-            });
-            if (error)
+            try {
+              const { error } = await cloud!.auth.signInWithPassword({
+                email: String(d.get("email")),
+                password: String(d.get("password")),
+              });
+              if (error) throw error;
+            } catch {
               set("Could not sign in. Check your account and connection.");
+            } finally {
+              wait(false);
+            }
           }}
         >
           <label>
@@ -197,7 +224,9 @@ function Login() {
             />
           </label>
           {error && <p role="alert">{error}</p>}
-          <button className="primary">Sign in</button>
+          <button className="primary" disabled={busy}>
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
         </form>
       )}
     </Frame>
@@ -251,9 +280,7 @@ function App() {
         {error && (
           <>
             <button onClick={() => location.reload()}>Retry</button>
-            {cloud && (
-              <button onClick={() => cloud?.auth.signOut()}>Sign out</button>
-            )}
+            {cloud && <button onClick={signOut}>Sign out</button>}
           </>
         )}
       </Frame>
