@@ -80,10 +80,16 @@ class Plan(Strict):
     filename: str = Field(default="", max_length=240)
 
 
+class PassiveTracker(Strict):
+    snapshot: Name
+    toggled: list[Annotated[int, Field(ge=0, le=2147483647)]] = Field(max_length=6000)
+
+
 class Note(Strict):
     notes: Text = ""
     goals: list[Name] = Field(default_factory=list, max_length=100)
     campaign: list[Name] = Field(default_factory=list, max_length=512)
+    passiveTracker: PassiveTracker | None = None
 
 
 MODELS = {"item": Item, "currency": Currency, "plan": Plan, "note": Note}

@@ -8,6 +8,7 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Local MCP tool suite and bridge integration
 - [x] Account overview, roster and inspector
 - [x] Visual loadout, linked supports and interactive 1.0 passive map with optional guide overlay, touch details and list views
+- [x] Per-snapshot passive tracking, automatic guide advancement, undo and import reset, shared with Campaign
 - [x] Manual league stash, currency ledger, build lab and file support
 - [x] Visual stash grid, unique catalogue and per-league currency slots with keyboard, touch and list access
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator

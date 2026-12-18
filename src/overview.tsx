@@ -212,7 +212,7 @@ export function Currency({ short = false }) {
 }
 function Activity({ full = false }) {
   const { sorted, history, league, roster, go, show } = useApp();
-  // Checklist ticks are already visible in Campaign. Keep journal edits in the feed.
+  // Hide progress-only revisions, keeping changes to goals and journal text.
   const journal = new Map(
     sorted
       .filter((e) => e.kind === "note")
@@ -220,7 +220,7 @@ function Activity({ full = false }) {
   );
   const rows = sorted
     .flatMap((e) => {
-      if (e.kind === "note" && e.data.campaign) {
+      if (e.kind === "note") {
         const old = journal.get(e.subject + "/" + (e.version - 1));
         if (
           (old?.notes ?? "") === e.data.notes &&

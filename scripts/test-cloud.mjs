@@ -71,7 +71,7 @@ try {
     if (path === "/rest/v1/events") {
       reads++;
       if (r.method() === "POST") {
-        events.push({ ...r.postDataJSON(), seq: 2 });
+        events.push({ ...r.postDataJSON(), seq: events.length + 1 });
         return send(null, 201);
       }
       return send(
@@ -117,9 +117,57 @@ try {
   await expect(page.getByText("Private Orb")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Sign in")).toBeVisible();
+  const snapshot = crypto.randomUUID();
+  events.push({
+    seq: events.length + 1,
+    id: snapshot,
+    subject: "sample-import",
+    kind: "snapshot",
+    version: 1,
+    at: new Date().toISOString(),
+    source: "pob",
+    data: {
+      base: "Sorceress",
+      nodes: {},
+      raw: {
+        character: {
+          id: "test-caster",
+          name: "Caster",
+          class: "Sorceress",
+          league: "Standard",
+          level: 12,
+          metadata: { version: "1.0.0" },
+          equipment: [],
+          skills: [],
+          jewels: [],
+          passives: { hashes: [4] },
+        },
+      },
+    },
+  });
   await page.getByLabel("Email").fill("owner@example.test");
   await page.getByLabel("Password").fill("demo-only");
   await page.getByText("Sign in").click();
+  await page.locator("nav").getByText("Characters").click();
+  await page.locator(".heroRow").first().click();
+  await page.getByRole("button", { name: "Passives", exact: true }).click();
+  const search = page.getByRole("searchbox");
+  await search.fill("#11578");
+  await search.press("Enter");
+  await page.locator(".map-layout canvas").click();
+  await expect(page.locator(".map-actions")).toContainText("1 manual change");
+  expect(events.at(-1)).toMatchObject({
+    kind: "note",
+    subject: "test-caster",
+    version: 1,
+    data: { passiveTracker: { snapshot, toggled: [11578] } },
+  });
+  await page.getByRole("button", { name: "Reset to import" }).click();
+  await expect(page.locator(".map-actions")).toContainText("As imported");
+  expect(events.at(-1)).toMatchObject({
+    version: 2,
+    data: { passiveTracker: null },
+  });
   await page.getByLabel("Settings").click({ timeout: 5000 });
   await page.route(url + "/auth/v1/logout**", (route) =>
     route.fulfill({

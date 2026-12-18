@@ -36,6 +36,7 @@ import {
 import { local, request } from "./api";
 import { Loadout } from "./loadout-view";
 import { PassiveMap } from "./passive-map";
+import { usePassiveTracker } from "./use-passive-tracker";
 import "./loadout.css";
 
 const clean = (s: string) => s.replace(/\[([^\]|]*\|)?([^\]]+)\]/g, "$2");
@@ -162,17 +163,34 @@ function GearTab({
   );
 }
 function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
+  const tracker = usePassiveTracker(snap);
+  const list = (
+    <PassiveList
+      snap={tracker.projected}
+      original={snap}
+      changes={tracker.changes}
+    />
+  );
+  return visual ? <PassiveMap tracker={tracker} fallback={list} /> : list;
+}
+function PassiveList({
+  snap,
+  original,
+  changes,
+}: {
+  snap: Snap;
+  original: Snap;
+  changes: number[];
+}) {
   const [q, search] = useState("");
   const p = character(snap).passives;
-  if (visual)
-    return (
-      <PassiveMap
-        snap={snap}
-        fallback={<Passives snap={snap} visual={false} />}
-      />
-    );
   return (
     <div className="pad">
+      {!!changes.length && (
+        <small>
+          Includes manual changes. Use Tree to adjust or reset them.
+        </small>
+      )}
       <Filter
         value={q}
         onChange={search}
@@ -190,7 +208,11 @@ function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
                 const name = node?.name || snap.data.nodes[n] || "Node";
                 return (name + n).toLowerCase().includes(q.toLowerCase()) ? (
                   <span key={n} title={node?.stats?.join("\n")}>
-                    {name} <small>#{n}</small>
+                    {name}{" "}
+                    <small>
+                      #{n}
+                      {changes.includes(n) ? " · Manual" : ""}
+                    </small>
                   </span>
                 ) : null;
               })}
@@ -199,8 +221,8 @@ function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
         ),
       )}
       <details>
-        <summary>Full passive data</summary>
-        <pre>{JSON.stringify(p, null, 2)}</pre>
+        <summary>Full passive data · original import</summary>
+        <pre>{JSON.stringify(character(original).passives, null, 2)}</pre>
       </details>
     </div>
   );
@@ -402,7 +424,9 @@ export function Inspector({ id }: { id: string }) {
           <select
             aria-label="Snapshot"
             value={e.id}
-            onChange={(ev) => select(ev.target.value)}
+            onChange={(ev) =>
+              select(ev.target.value === all[0].id ? "" : ev.target.value)
+            }
           >
             {all.map((x) => (
               <option key={x.id} value={x.id}>

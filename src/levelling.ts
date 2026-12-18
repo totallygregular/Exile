@@ -140,7 +140,10 @@ export function guideAt(plan: Plan, g: Guide, c: Character) {
         hash: Number(m[4]),
       });
   }
-  const allocated = new Set(c.passives.hashes);
+  const allocated = new Set([
+    ...c.passives.hashes,
+    ...Object.values(c.passives.specialisations ?? {}).flat(),
+  ]);
   const passives = g.passives.map((v, i) => {
     const row = labels.get(i + 1);
     return {

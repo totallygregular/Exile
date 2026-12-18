@@ -165,7 +165,10 @@ export function draw(
         : major || start
           ? "#977245"
           : "#665844";
-    if (z < 0.034 && !(lit || selected || found || inGuide || start)) {
+    if (
+      z < 0.034 &&
+      !(lit || selected || found || inGuide || start || n.manual)
+    ) {
       if (n.kind !== "motif") {
         arc(x, y, major || n.kind === "socket" ? 1.8 : 1);
         c.fillStyle = col;
@@ -218,6 +221,18 @@ export function draw(
         c.restore();
       }
     }
+    if (n.manual) {
+      arc(x, y, r + 2.7);
+      c.strokeStyle = n.allocated ? "#faf0b9" : "#f99785";
+      c.lineWidth = 1.65;
+      c.stroke();
+      if (!n.allocated) {
+        c.beginPath();
+        c.moveTo(x - r * 0.65, y + r * 0.65);
+        c.lineTo(x + r * 0.65, y - r * 0.65);
+        c.stroke();
+      }
+    }
     if (found || selected || (guide && n.id === tree.next?.id)) {
       arc(x, y, r + 5);
       c.strokeStyle = selected ? "#fff9dc" : found ? "#ffad76" : mint;
@@ -233,7 +248,7 @@ export function draw(
     ) {
       const next = guide && n.id === tree.next?.id;
       labels.push({
-        text: (next ? "Next · " : "") + n.name,
+        text: next ? "Next · " + (n.guide?.name || n.name) : n.name,
         x,
         y: next && y > r + 30 ? y - r - 16 : y + r + 15,
         col: next ? mint : lit ? ivory : "#dbc9ab",

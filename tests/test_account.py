@@ -43,6 +43,38 @@ def test_campaign_journal_revisions():
         s.save("note", "unknown", {"campaign": ["1-beira"]})
 
 
+def test_passive_tracker_reimport_and_journal(tmp_path):
+    f = tmp_path / "response"
+    watch = sync.Watcher(f)
+    key = "test-Vaelith"
+    f.write_text(json.dumps(doc()))
+    watch.check()
+    snap = s.events("snapshot")[0]
+    track = {"snapshot": snap["id"], "toggled": [4, 11578]}
+    journal = {"goals": ["Keep goal"], "notes": "Keep text", "campaign": ["1-beira"]}
+    note = s.save("note", key, {**journal, "passiveTracker": track})
+    watch.check(True)
+    assert s.latest("note")[key]["data"]["passiveTracker"] == track
+    assert s.events("snapshot") == [snap]
+    with pytest.raises(ValueError):
+        s.save(
+            "note",
+            key,
+            {"passiveTracker": {"snapshot": snap["id"], "toggled": [False]}},
+            expected=1,
+        )
+    # Make the PoB response newer than the clicks, while keeping its contents identical.
+    newer = f.stat().st_mtime + 60
+    os.utime(f, (newer, newer))
+    watch.check()
+    latest = s.latest("note")[key]
+    assert latest["version"] == note["version"] + 1
+    assert latest["data"] == {**journal, "passiveTracker": None}
+    assert s.events("snapshot") == [snap]
+    watch.check(True)
+    assert len(s.events("note")) == 2
+
+
 def test_private():
     if not imp.RESPONSE.exists():
         pytest.skip("Private PoB2 not on this machine")

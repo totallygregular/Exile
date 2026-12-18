@@ -27,6 +27,7 @@ import { useApp, Panel, Empty } from "./ui";
 import { write } from "./api";
 import { acts, steps, changeSteps, countSteps } from "./campaign";
 import { readGuide, guideAt, type Guide } from "./levelling";
+import { changesFor, trackedCharacter } from "./passive-progress";
 import "./campaign.css";
 
 const labels = { story: "Story", permanent: "Permanent", optional: "Optional" };
@@ -92,6 +93,7 @@ function Tracker({
   const c = character(snap);
   const { notes, refresh } = useApp();
   const note = notes.find((e) => e.subject === c.id);
+  const changes = changesFor(snap, note);
   const before = note?.data.campaign || [];
   const [pending, setPending] = useState<string[] | null>(null);
   const [error, fail] = useState("");
@@ -124,6 +126,7 @@ function Tracker({
         "note",
         c.id,
         {
+          ...note?.data,
           notes: note?.data.notes || "",
           goals: note?.data.goals || [],
           campaign: after,
@@ -506,7 +509,10 @@ function Tracker({
           </details>
         </div>
         <aside className="camp-side">
-          <Companion c={c} />
+          <Companion
+            c={trackedCharacter(snap, changes)}
+            manual={changes.length}
+          />
           <small className="camp-date">
             {stale(snap.at) ? "Older import · " : "Imported "}
             {date(snap.at)} · {c.league}
@@ -517,7 +523,7 @@ function Tracker({
   );
 }
 
-function Companion({ c }: { c: Character }) {
+function Companion({ c, manual }: { c: Character; manual: number }) {
   const { plans, go } = useApp();
   const [id, pick] = useState("");
   const options = plans
@@ -566,23 +572,31 @@ function Companion({ c }: { c: Character }) {
           </select>
         </label>
       )}
-      <GuideCard key={current.plan.subject} c={c} {...current} />
+      <GuideCard
+        key={current.plan.subject}
+        c={c}
+        manual={manual}
+        {...current}
+      />
     </Panel>
   );
 }
 function GuideCard({
   c,
+  manual,
   plan,
   guide,
 }: {
   c: Character;
+  manual: number;
   plan: PlanEntry;
   guide: Guide;
 }) {
   const { show } = useApp();
   const p = plan.data;
   const a = guideAt(p, guide, c);
-  const unallocated = a.passives.find((v) => v.owned === false);
+  const first = a.passives.find((v) => !v.owned);
+  const unallocated = first?.owned === false ? first : undefined;
   const matched = a.passives.filter((v) => v.owned).length;
   const known = a.passives.some((v) => v.owned !== undefined);
   const [level, pickLevel] = useState<number>();
@@ -623,6 +637,12 @@ function GuideCard({
           <Milestone />
           Level {a.next.level} · {a.next.title}
         </button>
+      )}
+      {manual > 0 && (
+        <small>
+          Includes {manual} manual passive {manual === 1 ? "change" : "changes"}{" "}
+          since import.
+        </small>
       )}
       {unallocated && (
         <div className="camp-next">

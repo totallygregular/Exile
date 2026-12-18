@@ -44,6 +44,12 @@ export const edits = {
     notes: text,
     goals: z.array(name).max(100),
     campaign: z.array(name).max(512).optional(),
+    passiveTracker: z
+      .object({
+        snapshot: name,
+        toggled: z.array(z.number().int().min(0).max(2147483647)).max(6000),
+      })
+      .nullish(),
   }),
   item: z
     .object({

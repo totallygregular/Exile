@@ -1,4 +1,10 @@
 import { readFileSync } from "node:fs";
+import {
+  changesFor,
+  trackedCharacter,
+  toggled,
+  canToggle,
+} from "./passive-progress";
 import { expect, test } from "vitest";
 import { artwork, layout, sockets } from "./loadout";
 import { fit, hit, matches, treeFor, zoomAt, type Atlas } from "./tree-model";
@@ -133,4 +139,31 @@ test("zoom keeps the cursor on the same world point even at limits", () => {
         6,
       );
   }
+});
+test("manual clicks are scoped to one snapshot and preserve imported weapon sets", () => {
+  const note = {
+    ...snap,
+    kind: "note" as const,
+    subject: snap.data.raw.character.id,
+    data: {
+      goals: [],
+      notes: "",
+      passiveTracker: { snapshot: snap.id, toggled: [4, 11578] },
+    },
+  };
+  const original = structuredClone(snap);
+  expect(changesFor({ ...snap, id: "new" }, note)).toEqual([]);
+  expect(changesFor(snap, { ...note, subject: "other" })).toEqual([]);
+  const diff = changesFor(snap, note);
+  const result = trackedCharacter(snap, diff);
+  expect(result.passives.hashes).toEqual([-5, 11578]);
+  expect(result.passives.specialisations).toEqual({ set1: [] });
+  const restored = trackedCharacter(snap, toggled(toggled(diff, 4), 11578));
+  expect(restored.passives).toEqual(original.data.raw.character.passives);
+  expect(snap).toEqual(original);
+  const tree = treeFor(atlas, snap, []);
+  for (const n of tree.nodes.filter(
+    (n) => n.kind === "start" || n.kind === "motif" || n.kind === "ascendancy",
+  ))
+    expect(canToggle(n)).toBe(false);
 });

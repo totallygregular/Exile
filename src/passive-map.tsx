@@ -15,8 +15,14 @@ import {
   Search,
   ChevronRight,
   ChevronLeft,
+  Undo2,
+  RotateCcw,
+  MousePointer2,
+  PlusCircle,
 } from "lucide-react";
-import { character, type Snap } from "./domain";
+import { character } from "./domain";
+import { canToggle } from "./passive-progress";
+import type { Tracker } from "./use-passive-tracker";
 import { useApp } from "./ui";
 import { guideAt, readGuide } from "./levelling";
 import {
@@ -48,12 +54,13 @@ async function loadTree() {
   return (cached = data);
 }
 export function PassiveMap({
-  snap,
+  tracker,
   fallback,
 }: {
-  snap: Snap;
+  tracker: Tracker;
   fallback: ReactNode;
 }) {
+  const { projected: snap, changes } = tracker;
   const c = character(snap);
   const supported = /^1\.0(?:\.|$)/.test(c.metadata?.version ?? "");
   const { plans } = useApp();
@@ -86,15 +93,21 @@ export function PassiveMap({
       atlas,
       snap,
       plan && guide ? guideAt(plan, guide, c).passives : [],
+      changes,
     );
-  }, [atlas, supported, snap, plan, c]);
+  }, [atlas, supported, snap, plan, c, changes]);
   if (supported && atlas === undefined)
     return (
       <div className="pad" role="status">
         Loading passive tree…
       </div>
     );
-  if (!tree?.owned.length)
+  if (
+    !tree ||
+    (!tree.owned.length &&
+      !changes.length &&
+      (!tree.path.length || tree.missing.length))
+  )
     return (
       <>
         <small className="map-note">
@@ -108,7 +121,7 @@ export function PassiveMap({
         {fallback}
       </>
     );
-  return <MapPane tree={tree} />;
+  return <MapPane tree={tree} tracker={tracker} />;
 }
 
 const origin = { x: 0, y: 0 };
@@ -117,7 +130,7 @@ const midpoint = (a: Point, b: Point) => ({
   x: (a.x + b.x) / 2,
   y: (a.y + b.y) / 2,
 });
-function MapPane({ tree }: { tree: Tree }) {
+function MapPane({ tree, tracker }: { tree: Tree; tracker: Tracker }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [expanded, expand] = useState(false);
@@ -134,6 +147,9 @@ function MapPane({ tree }: { tree: Tree }) {
     };
   }, [tree, ascOnly]);
   const [guide, showGuide] = useState(!!tree.planned.length);
+  const [tracking, track] = useState(true);
+  const editable = tracker.latest && tracking;
+  const follow = useRef<number | "restore" | null>(null);
   const [pinned, pin] = useState<number>();
   const [hover, preview] = useState<number>();
   const node = tree.byId.get(hover ?? pinned ?? -1);
@@ -199,6 +215,33 @@ function MapPane({ tree }: { tree: Tree }) {
     pin(n?.id);
     preview(undefined);
   }
+  const next = tree.next;
+  const permitted = (n: VisibleNode) =>
+    canToggle(n, tracker.projected.data.ascendancy);
+  function toggle(n: VisibleNode, advance = guide) {
+    if (!tracker.latest || !permitted(n)) return;
+    follow.current = advance && n.id === next?.id ? n.id : null;
+    pin(n.id);
+    preview(undefined);
+    void tracker.toggle(n.id);
+  }
+  // Follow the guide only when taking the marked node. Exploring, removing
+  // points or allocating out of order must leave the player's camera alone.
+  useLayoutEffect(() => {
+    const previous = follow.current;
+    if (
+      previous == null ||
+      (previous !== "restore" && !tree.byId.get(previous)?.allocated)
+    )
+      return;
+    follow.current = null;
+    if (!next) return;
+    auto.current = null;
+    isolate(false);
+    preview(undefined);
+    pin(next.id);
+    move((v) => ({ x: next.x, y: next.y, zoom: Math.max(0.14, v.zoom) }));
+  }, [tree, next]);
   function jump(direction: number) {
     if (!results.length) return;
     const i =
@@ -250,7 +293,11 @@ function MapPane({ tree }: { tree: Tree }) {
   }
   function finish(e: PointerEvent<HTMLCanvasElement>) {
     if (!pointers.delete(e.pointerId)) return;
-    if (tap.current && e.type === "pointerup") {
+    if (
+      tap.current &&
+      e.type === "pointerup" &&
+      distance(tap.current, offset(e, e.currentTarget)) < 4
+    ) {
       const n = hit(
         visible,
         view,
@@ -258,11 +305,11 @@ function MapPane({ tree }: { tree: Tree }) {
         e.pointerType !== "mouse",
       );
       pin(n?.id);
+      if (n && editable) toggle(n);
     }
     tap.current = null;
   }
   const sets = tree.owned.some((n) => n.sets.length);
-  const next = tree.next;
   return (
     <div className="map-layout" ref={frame}>
       <div className="map-top">
@@ -282,15 +329,16 @@ function MapPane({ tree }: { tree: Tree }) {
               Guide
             </button>
           )}
-          {next && (
+          {tracker.latest && (
             <button
-              className="map-next"
-              onClick={() => {
-                showGuide(true);
-                focus([next], next);
-              }}
+              aria-pressed={tracking}
+              title={
+                tracking ? "Switch to inspect only" : "Enable click to allocate"
+              }
+              onClick={() => track(!tracking)}
             >
-              Next point
+              <MousePointer2 />
+              {tracking ? "Track clicks" : "Inspect only"}
             </button>
           )}
         </div>
@@ -327,11 +375,102 @@ function MapPane({ tree }: { tree: Tree }) {
           )}
         </div>
       </div>
+      <div className="map-tracking">
+        <div className="map-route" aria-live="polite">
+          {tree.total > 0 && (
+            <strong>
+              {tree.matched} / {tree.total}
+            </strong>
+          )}
+          {next ? (
+            <button
+              className="map-next"
+              aria-label="Next point"
+              title="Centre the tree on this point"
+              onClick={() => {
+                showGuide(true);
+                focus([next], next);
+              }}
+            >
+              Next · {next.guide?.point}. {next.guide?.name || next.name}
+            </button>
+          ) : tree.total > 0 ? (
+            <span>
+              {tree.matched === tree.total
+                ? "Guide complete"
+                : "Next point has no map ID"}
+            </span>
+          ) : null}
+          {next && permitted(next) && editable && (
+            <button
+              className="allocate-next"
+              onClick={() => {
+                showGuide(true);
+                toggle(next, true);
+              }}
+            >
+              <PlusCircle />
+              Allocate next
+            </button>
+          )}
+        </div>
+        {tracker.latest ? (
+          <div className="map-actions">
+            <small role="status">
+              {tracker.saving
+                ? "Saving…"
+                : tracker.changes.length
+                  ? tracker.changes.length +
+                    " manual " +
+                    (tracker.changes.length === 1 ? "change" : "changes")
+                  : "As imported"}
+            </small>
+            <button
+              disabled={!tracker.undo}
+              onClick={() => {
+                if (guide) follow.current = "restore";
+                void tracker.undo?.();
+              }}
+            >
+              <Undo2 />
+              Undo
+            </button>
+            <button
+              disabled={!tracker.changes.length}
+              onClick={() => {
+                if (guide) follow.current = "restore";
+                void tracker.reset();
+              }}
+            >
+              <RotateCcw />
+              Reset to import
+            </button>
+          </div>
+        ) : (
+          <small>Historical import · View only</small>
+        )}
+      </div>
+      {tracker.error && (
+        <div className="map-warning" role="alert">
+          {tracker.error}
+        </div>
+      )}
       <div className="map-surface">
         <canvas
           ref={canvas}
           tabIndex={0}
-          aria-label="Passive tree. Drag or use arrow keys to pan. Use plus and minus to zoom. Search above to inspect nodes."
+          aria-label={
+            "Passive tree. Drag or use arrow keys to pan. Use plus and minus to zoom. " +
+            (editable
+              ? "Click a node or press Enter on a selected node to toggle it."
+              : "Select a node to inspect it.")
+          }
+          style={{
+            cursor:
+              node && hover != null && editable && permitted(node)
+                ? "pointer"
+                : undefined,
+          }}
           onPointerDown={start}
           onPointerMove={drag}
           onPointerUp={finish}
@@ -354,7 +493,15 @@ function MapPane({ tree }: { tree: Tree }) {
                 y: v.y + d.y / v.zoom,
               }));
             } else if (e.key === "+" || e.key === "=") zoom(1.35);
-            else if (e.key === "-") zoom(1 / 1.35);
+            else if (
+              e.key === "Enter" &&
+              !e.repeat &&
+              editable &&
+              pinned != null
+            ) {
+              const target = tree.byId.get(pinned);
+              if (target) toggle(target);
+            } else if (e.key === "-") zoom(1 / 1.35);
             else if (e.key === "Home") focus(path);
             else return;
             e.preventDefault();
@@ -395,13 +542,14 @@ function MapPane({ tree }: { tree: Tree }) {
               <strong>{node.name}</strong>{" "}
               <small>
                 #{node.id} ·{" "}
-                {node.sets.length
-                  ? "Set " + node.sets.join(" / ")
-                  : node.allocated
-                    ? "Allocated"
-                    : node.start
-                      ? "Start"
+                {node.kind === "start" || node.kind === "ascendancy"
+                  ? "Start"
+                  : node.sets.length
+                    ? "Set " + node.sets.join(" / ")
+                    : node.allocated
+                      ? "Allocated"
                       : "Unallocated"}
+                {node.manual ? " · Manual" : ""}
                 {guide && node.guide
                   ? " · Guide point " + node.guide.point
                   : ""}
@@ -409,12 +557,18 @@ function MapPane({ tree }: { tree: Tree }) {
               {node.stats?.map((s, i) => (
                 <div key={i}>{s}</div>
               ))}
+              {guide && node.guide && node.guide.name !== node.name && (
+                <div className="map-next">Guide choice · {node.guide.name}</div>
+              )}
             </>
           ) : (
             <>
               <strong>Inspect a passive</strong>
               <div>
-                Hover or tap a node · Drag to pan · Scroll or pinch to zoom
+                {editable
+                  ? "Click or tap to allocate or remove"
+                  : "Hover or tap a node"}{" "}
+                · Drag to pan · Scroll or pinch to zoom
               </div>
             </>
           )}
@@ -428,6 +582,9 @@ function MapPane({ tree }: { tree: Tree }) {
               : "All IDs matched"}{" "}
             · Tree 1.0
           </small>
+          {tracker.latest && (
+            <small>Manual changes last until the next import.</small>
+          )}
         </div>
       </div>
     </div>

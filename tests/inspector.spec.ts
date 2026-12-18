@@ -64,7 +64,9 @@ test("visual equipment, linked supports, passive navigation and list fallback", 
   await expect(info).toContainText("Shocking Hits");
   await button("Zoom in").click();
   await map.press("-");
+  await button("Track clicks").click();
   await map.click();
+  await expect(page.locator(".map-actions")).toContainText("As imported");
   await expect(info).toContainText("Spreading Shocks");
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

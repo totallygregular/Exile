@@ -2,11 +2,46 @@ import os
 import re
 import threading
 import time
+from datetime import datetime
 
 import httpx
 
 from . import credentials, importer
 from . import store as s
+
+
+def reset_identical_download(key, character_id, at):
+    """A later download can confirm the same build without a new snapshot.
+
+    An unchanged file on startup or a manual sync retry must leave clicks alone.
+    Restrict the reset to the latest snapshot and its original journal revision.
+    """
+    note = s.latest("note").get(character_id)
+    track = note and note["data"].get("passiveTracker")
+    if not track or datetime.fromisoformat(at) <= datetime.fromisoformat(note["at"]):
+        return False
+    latest = next(
+        (
+            e
+            for e in reversed(s.events("snapshot"))
+            if e["data"]["raw"]["character"]["id"] == character_id
+        ),
+        None,
+    )
+    if not latest or latest["subject"] != key or latest["id"] != track["snapshot"]:
+        return False
+    try:
+        s.save(
+            "note",
+            character_id,
+            {**note["data"], "passiveTracker": None},
+            expected=note["version"],
+            source="pob",
+        )
+    except ValueError:
+        # An intervening journal edit wins. Do not replace it with an old copy.
+        return False
+    return True
 
 
 class Watcher:
@@ -27,6 +62,10 @@ class Watcher:
                 key, data = result
                 added = s.save("snapshot", key, data, source="pob", at=at)
                 message = "Character imported" if added else "Already up to date"
+                if not added and reset_identical_download(
+                    key, data["raw"]["character"]["id"], at
+                ):
+                    message = "Passive tracking reset to import"
                 ok = True
             self.last = mark
         except FileNotFoundError:

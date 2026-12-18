@@ -29,6 +29,7 @@ export type Atlas = {
 export type RoutePoint = { hash?: number; point: number; name: string };
 export type VisibleNode = TreeNode & {
   allocated: boolean;
+  manual: boolean;
   start: boolean;
   sets: string[];
   guide?: RoutePoint;
@@ -37,9 +38,15 @@ export type Branch = { a: VisibleNode; b: VisibleNode; radius: number };
 export type Tree = ReturnType<typeof treeFor>;
 export const plain = (s: string) =>
   s.replace(/\[([^\]|]*\|)?([^\]]+)\]/g, "$2");
-export function treeFor(atlas: Atlas, snap: Snap, route: RoutePoint[]) {
+export function treeFor(
+  atlas: Atlas,
+  snap: Snap,
+  route: RoutePoint[],
+  changed: number[] = [],
+) {
   const c = character(snap),
     p = c.passives;
+  const manual = new Set(changed);
   const allocated = new Set(p.hashes);
   const sets = new Map<number, string[]>();
   for (const [set, ids] of Object.entries(p.specialisations || {})) {
@@ -68,6 +75,7 @@ export function treeFor(atlas: Atlas, snap: Snap, route: RoutePoint[]) {
       ...n,
       start: !!start,
       allocated: allocated.has(n.id),
+      manual: manual.has(n.id),
       name:
         override?.name || variation?.name || snap.data.nodes[n.id] || n.name,
       stats: (override?.stats || variation?.stats || n.stats || []).map(plain),
@@ -95,7 +103,22 @@ export function treeFor(atlas: Atlas, snap: Snap, route: RoutePoint[]) {
   );
   const next =
     firstMissing?.hash == null ? undefined : byId.get(firstMissing.hash);
-  return { nodes, byId, branches, owned, path, asc, missing, planned, next };
+  const matched = route.filter(
+    (p) => p.hash != null && allocated.has(p.hash),
+  ).length;
+  return {
+    nodes,
+    byId,
+    branches,
+    owned,
+    path,
+    asc,
+    missing,
+    planned,
+    next,
+    matched,
+    total: route.length,
+  };
 }
 export function matches(nodes: VisibleNode[], query: string) {
   const s = query.trim().replace(/^#/, "").toLowerCase();
