@@ -1,0 +1,373 @@
+import { z } from "zod";
+import { inflate, pobDocument, type Character, type Plan } from "./domain";
+
+const name = z.string().trim().min(1).max(350);
+const schema = z.object({
+  engine: name,
+  assumptions: z.string().max(6000),
+  rows: z
+    .array(
+      z.object({
+        name,
+        scenario: name,
+        xml: z.string().min(1).max(1500000).regex(/^\s*</),
+        buttons: z.number().int().positive().max(100).nullable(),
+        needs: z
+          .array(name)
+          .max(100)
+          .refine((a) => new Set(a).size === a.length),
+      }),
+    )
+    .min(1)
+    .max(512),
+});
+export function readSearch(raw: string) {
+  if (!raw.startsWith("XARCH1:") || raw.length > 1500000)
+    throw Error("Expected an Architect archive");
+  return schema.parse(JSON.parse(inflate(raw.slice(7), 24000000)));
+}
+export type Trial = z.infer<typeof schema>["rows"][number] & {
+  id: string;
+  batch: string;
+  baseClass: string;
+  engine: string;
+  assumptions: string;
+  source: string;
+  main: string;
+  skills: string[][];
+  gear: string[];
+  nodes: number[];
+  ascendancy: string;
+  tree: string;
+  level: number;
+  warnings: string[];
+  stats: Record<string, number | undefined>;
+  net?: number;
+  elemental?: number;
+};
+export type Source = { key: string; title: string; raw: string; plan?: Plan };
+function readVariant(
+  row: z.infer<typeof schema>["rows"][number],
+  batch: string,
+  index: number,
+  source: string,
+  engine: string,
+  assumptions: string,
+): Trial {
+  const xml = pobDocument(row.xml);
+  if (xml.documentElement.tagName !== "PathOfBuilding2")
+    throw Error("Expected PoB2");
+  const b = xml.querySelector("PathOfBuilding2 > Build")!;
+  const stats: Trial["stats"] = Object.create(null);
+  for (const s of b.querySelectorAll("PlayerStat")) {
+    const k = s.getAttribute("stat"),
+      v = s.getAttribute("value")?.trim();
+    if (k && v && Number.isFinite(Number(v))) stats[k] = Number(v);
+  }
+  const active = (root: string, set: string, attr: string) => {
+    const section = xml.querySelector(root),
+      n = section?.getAttribute(attr) || "1";
+    const sets = Array.from(section?.querySelectorAll(set) || []);
+    return (
+      sets.find((s) => s.getAttribute("id") === n) ??
+      sets[Number(n) - 1] ??
+      section
+    );
+  };
+  const skillset = active("Skills", "SkillSet", "activeSkillSet");
+  const groups = Array.from(skillset?.querySelectorAll("Skill") || []);
+  const gems = (group?: Element) =>
+    Array.from(group?.querySelectorAll("Gem") || [])
+      .filter((g) => g.getAttribute("enabled") !== "false")
+      .map((g) => g.getAttribute("nameSpec") || g.getAttribute("skillId") || "")
+      .filter(Boolean);
+  const mainGroup = groups[Number(b.getAttribute("mainSocketGroup") || 1) - 1];
+  const firstGem = mainGroup?.querySelector("Gem");
+  const main =
+    firstGem?.getAttribute("enabled") === "false"
+      ? ""
+      : gems(mainGroup)[0] || "";
+  if (
+    !main ||
+    !stats.TotalDPS ||
+    stats.TotalDPS <= 0 ||
+    mainGroup.getAttribute("enabled") === "false"
+  )
+    throw Error(
+      "Select an active main skill and save in PoB2 with positive TotalDPS.",
+    );
+  const skills = [
+    gems(mainGroup),
+    ...groups
+      .filter((g) => g !== mainGroup && g.getAttribute("enabled") !== "false")
+      .map(gems)
+      .filter((g) => g.length),
+  ];
+  const spec = active("Tree", "Spec", "activeSpec");
+  const nodes = (spec?.getAttribute("nodes") || "")
+    .split(",")
+    .filter(Boolean)
+    .map(Number)
+    .filter(Number.isFinite);
+  const items = new Map(
+    Array.from(xml.querySelectorAll("Items > Item")).map((i) => [
+      i.getAttribute("id"),
+      i.textContent.trim().split(/\r?\n/)[1]?.trim(),
+    ]),
+  );
+  const gear = Array.from(
+    active("Items", "ItemSet", "activeItemSet")?.querySelectorAll("Slot") || [],
+  )
+    .filter((i) => !/(Swap| Set \d+)$/.test(i.getAttribute("name") || ""))
+    .map((i) => items.get(i.getAttribute("itemId")) || "")
+    .filter(Boolean);
+  const warnings: string[] = [];
+  const resist = [stats.FireResist, stats.ColdResist, stats.LightningResist];
+  const elemental = resist.every((x): x is number => x !== undefined)
+    ? Math.min(...resist)
+    : undefined;
+  for (const a of ["Dex", "Int", "Str"]) {
+    const req = stats["Req" + a];
+    if (req && (stats[a] ?? -1) < req) warnings.push(a + " requirement");
+  }
+  if ((stats.SpiritUnreserved ?? 0) < 0) warnings.push("Spirit shortfall");
+  if (
+    (stats.ManaUnreserved ?? 0) < 0 ||
+    (stats.ManaUnreserved ?? Infinity) < (stats.ManaCost ?? 0)
+  )
+    warnings.push("Mana shortfall");
+  const net =
+    stats.ManaRegenRecovery != null && stats.ManaPerSecondCost != null
+      ? stats.ManaRegenRecovery - stats.ManaPerSecondCost
+      : undefined;
+  const enemy = active("Config", "ConfigSet", "activeConfigSet")
+    ?.querySelector('Input[name="enemyIsBoss"]')
+    ?.getAttribute("string");
+  return {
+    ...row,
+    id: batch + "-" + index,
+    batch,
+    baseClass: b.getAttribute("className") || "",
+    engine,
+    source,
+    assumptions,
+    stats,
+    main,
+    skills,
+    gear,
+    nodes,
+    net,
+    elemental,
+    warnings,
+    tree: spec?.getAttribute("treeVersion") || "Unknown",
+    level: Number(b.getAttribute("level")) || 0,
+    ascendancy: b.getAttribute("ascendClassName") || "",
+    scenario:
+      row.scenario ||
+      "Saved exports · " + (enemy && enemy !== "None" ? enemy : "normal enemy"),
+  };
+}
+
+export function library(sources: Source[]) {
+  const trials: Trial[] = [],
+    errors: string[] = [];
+  const seen = new Set<string>();
+  let total = 0;
+  for (const { key, title, raw, plan } of sources) {
+    if (seen.has(raw) || (plan && raw.trim().startsWith("{"))) continue;
+    seen.add(raw);
+    try {
+      if (!raw || raw.length > 1500000) throw Error("Invalid source size");
+      const batch = raw.startsWith("XARCH1:")
+        ? readSearch(raw)
+        : {
+            engine: "Saved PoB2 export",
+            assumptions:
+              "Uses the exported configuration and main skill. Verify comparable gear, enemy and buff settings. Enter a total cost and button count if known.",
+            rows: [
+              {
+                name: title,
+                scenario: "",
+                buttons: null,
+                xml: raw,
+                needs: [title],
+              },
+            ],
+          };
+      if (trials.length + batch.rows.length > 512)
+        throw Error("Too many variants");
+      const size = batch.rows.reduce((n, r) => n + r.xml.length, 0);
+      if (total + size > 24000000) throw Error("Limit exceeded");
+      const variants = batch.rows.map((row, i) =>
+        readVariant(row, key, i, title, batch.engine, batch.assumptions),
+      );
+      total += size;
+      trials.push(...variants);
+    } catch {
+      errors.push(title + (plan ? " (Build Lab)" : ""));
+    }
+  }
+  return { trials, errors };
+}
+
+export const goals = {
+  Balanced:
+    "Weigh damage and physical protection equally, then rotation and cost.",
+  Damage: "Maximise main-skill DPS. Break ties with physical max hit.",
+  Fortress: "Maximise physical max hit. Break ties with damage.",
+  Comfort: "Favour fewer buttons, spare mana and fast casts.",
+  Value: "Maximise damage per unit spent. A free setup counts as one unit.",
+  Experimental:
+    "Explore different tree paths and skill links while retaining damage.",
+};
+export type Objective = keyof typeof goals;
+export const limits = {
+  es: "Min. energy shield",
+  life: "Min. life",
+  hit: "Min. physical hit",
+  res: "Min. elemental %",
+  chaos: "Min. chaos %",
+  buttons: "Max. buttons",
+};
+export const defaults = {
+  es: "",
+  life: "",
+  hit: "",
+  res: "",
+  chaos: "",
+  buttons: "",
+  budget: "",
+  sustain: false,
+  goal: "Balanced" as Objective,
+  concept: "",
+  unit: "Divine Orb",
+};
+export type Filters = typeof defaults;
+export type Edits = Record<string, string>;
+export type Result = {
+  trial: Trial;
+  cost: number | null;
+  buttons: number | null;
+  score: number;
+  changes: number;
+  blocked: string[];
+};
+export const priceKey = (unit: string, item: string) =>
+  JSON.stringify([unit, item]);
+export function amount(s?: string) {
+  return s?.trim() &&
+    Number.isSafeInteger(Number(s)) &&
+    Number(s) >= 0 &&
+    Number(s) <= 9e12
+    ? Number(s)
+    : null;
+}
+export function keywords(text: string) {
+  return text
+    .toLowerCase()
+    .split(/[+,]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+export function search(
+  trials: Trial[],
+  c: Character,
+  filters: Filters,
+  prices: Edits,
+  actions: Edits,
+) {
+  const terms = keywords(filters.concept);
+  const rejected = new Map<string, number>();
+  const owned = new Set(c.passives.hashes);
+  const links = new Set(
+    c.skills
+      .flatMap((g) => [g, ...(g.socketedItems || [])])
+      .map((g) => g.typeLine),
+  );
+  const results: Result[] = trials.map((t) => {
+    const names = [...t.skills.flat(), ...t.gear].map((s) => s.toLowerCase());
+    const blocked = [...t.warnings],
+      s = t.stats;
+    if (!t.level) blocked.push("Missing level");
+    if (t.level > c.level) blocked.push("Above level");
+    if (!terms.every((term) => names.some((n) => n.includes(term))))
+      blocked.push("Concept");
+    const costs = t.needs.map((n) => amount(prices[priceKey(filters.unit, n)]));
+    const cost = costs.includes(null)
+      ? null
+      : costs.reduce<number>((a, b) => a + (b ?? 0), 0);
+    const buttons =
+      actions[t.id] != null ? amount(actions[t.id]) || null : t.buttons;
+    if (filters.budget !== "" || filters.goal === "Value") {
+      if (cost == null) blocked.push("Missing price");
+      else if (
+        filters.budget !== "" &&
+        (amount(filters.budget) == null || cost > Number(filters.budget))
+      )
+        blocked.push("Over budget");
+    }
+    const values = {
+      es: s.EnergyShield,
+      life: s.Life,
+      hit: s.PhysicalMaximumHitTaken,
+      res: t.elemental,
+      chaos: s.ChaosResist,
+      buttons,
+    };
+    for (const k of Object.keys(limits) as (keyof typeof limits)[]) {
+      const bound = filters[k],
+        v = values[k];
+      if (
+        bound !== "" &&
+        (amount(bound) == null ||
+          v == null ||
+          (k === "buttons" ? v > Number(bound) : v < Number(bound)))
+      )
+        blocked.push(limits[k]);
+    }
+    if (filters.sustain && (t.net == null || t.net < 0))
+      blocked.push("Mana sustain");
+    if (filters.goal === "Fortress" && s.PhysicalMaximumHitTaken == null)
+      blocked.push("Missing maximum hit");
+    if (filters.goal === "Comfort" && !buttons) blocked.push("Missing buttons");
+    const changes =
+      t.nodes.filter((n) => !owned.has(n)).length +
+      t.skills.flat().filter((g) => !links.has(g)).length;
+    for (const k of blocked) rejected.set(k, (rejected.get(k) || 0) + 1);
+    return { trial: t, cost, buttons, score: 0, changes, blocked };
+  });
+  const viable = results.filter((r) => !r.blocked.length);
+  const norm = (f: (r: Result) => number) => {
+    const peak = Math.max(0.001, ...viable.map(f));
+    return (r: Result) => Math.min(1, Math.max(0, f(r) / peak));
+  };
+  const attack = norm((r) => r.trial.stats.TotalDPS ?? 0);
+  const defence = norm((r) => r.trial.stats.PhysicalMaximumHitTaken ?? 0);
+  const ease = norm((r) => (r.buttons ? 1 / r.buttons : 0));
+  const speed = norm((r) => r.trial.stats.Speed ?? 0);
+  const mana = norm((r) => r.trial.net ?? 0);
+  const novelty = norm((r) => r.changes);
+  const cheap = norm((r) => (r.cost != null ? 1 / (1 + r.cost) : 0));
+  for (const r of viable) {
+    const d = attack(r),
+      p = defence(r),
+      h = ease(r) * 0.55 + speed(r) * 0.2 + mana(r) * 0.25;
+    r.score = {
+      Balanced: 0.35 * d + 0.35 * p + 0.2 * h + 0.1 * cheap(r),
+      Damage: r.trial.stats.TotalDPS!,
+      Fortress: r.trial.stats.PhysicalMaximumHitTaken ?? 0,
+      Value: r.trial.stats.TotalDPS! / Math.max(1, r.cost ?? 1),
+      Comfort: h,
+      Experimental: 0.6 * novelty(r) + 0.4 * d,
+    }[filters.goal];
+  }
+  viable.sort(
+    (a, b) =>
+      b.score - a.score ||
+      attack(b) - attack(a) ||
+      defence(b) - defence(a) ||
+      (a.cost ?? Infinity) - (b.cost ?? Infinity) ||
+      a.trial.name.localeCompare(b.trial.name),
+  );
+  return { viable, results, rejected };
+}

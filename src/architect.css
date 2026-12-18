@@ -1,0 +1,377 @@
+.architect {
+  --teal: #8cd1c8;
+  overflow-wrap: anywhere;
+}
+.architect [hidden] {
+  display: none;
+}
+.architect select {
+  width: 100%;
+}
+.arch-setup,
+.arch-work,
+.arch-pair,
+.arch-goals,
+.arch-stats,
+.arch-price {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.arch-setup {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+  align-items: end;
+  padding: 20px 24px;
+}
+.arch-setup button {
+  min-height: 42px;
+}
+.arch-source,
+.arch-caption,
+.arch-y,
+.arch-x {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.arch-source {
+  grid-column: 1/-1;
+  flex-wrap: wrap;
+}
+.arch-source button {
+  min-height: 0;
+}
+.arch-work {
+  grid-template-columns: minmax(300px, 0.88fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 20px;
+}
+.arch-inset {
+  padding: 20px 24px;
+}
+.arch-goals,
+.arch-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.arch-goals {
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.arch-goals button {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  color: #d0c5b4;
+  min-height: 43px;
+  font-size: 0.96rem;
+  gap: 7px;
+}
+.arch-goals button[aria-pressed="true"],
+.arch-tags button[aria-pressed="true"] {
+  color: #f4ce8e;
+  background: #bc8d4626;
+  border-color: #b18b51;
+}
+.arch-pair + small {
+  margin-top: 6px;
+}
+.arch-pair input,
+.arch-pair select {
+  padding: 8px;
+  min-width: 0;
+}
+.arch-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.arch-check input {
+  flex: none;
+}
+.arch-price {
+  grid-template-columns: 1fr minmax(5.8rem, 0.8fr);
+  align-items: center;
+}
+.arch-count {
+  color: var(--teal);
+  font-weight: 550;
+}
+.arch-breakdown > * + *,
+.arch-breakdown details > * + *,
+.arch-method p {
+  margin-top: 10px;
+}
+.arch-breakdown details,
+.arch-rejected {
+  border-top: 1px solid var(--thin);
+  padding-top: 14px;
+}
+.arch-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.arch-tags span,
+.arch-tags button {
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 3px 8px;
+  background: #ffffff04;
+  color: #c4b7a3;
+  font-size: 0.86rem;
+}
+.arch-goals button:hover,
+.arch-tags button:hover {
+  border-color: var(--gold);
+}
+.arch-tags button[aria-pressed="false"]:before {
+  content: "+";
+  color: var(--gold);
+}
+.arch-results .sectionHead {
+  min-height: 58px;
+}
+.arch-graph {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  padding: 20px 24px 8px;
+  gap: 6px 15px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+.arch-y {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.arch-x {
+  grid-column: 2;
+}
+.arch-plot {
+  height: clamp(175px, 15vw, 320px);
+  position: relative;
+  border: 1px solid #383936;
+  background:
+    linear-gradient(90deg, #d6b68714 1px, transparent 1px) 0 0/10% 100%,
+    linear-gradient(#d6b68710 1px, transparent 1px) 0 0/100% 20%,
+    radial-gradient(ellipse at top right, #3b4b462b, transparent 78%),
+    #0d1014;
+}
+.arch-plot button {
+  width: 18px;
+  height: 18px;
+  position: absolute;
+  transform: translate(-50%, 50%);
+  border-radius: 50%;
+}
+.arch-plot button:after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  background: var(--teal);
+  border: 1px solid #a9e7de;
+  border-radius: 50%;
+  box-shadow: 0 0 10px #75ecd03b;
+}
+.arch-plot button.unknown:after {
+  background: #283337;
+  border-color: #8dbab3;
+}
+.arch-plot button.picked {
+  z-index: 1;
+}
+.arch-plot button.picked:after,
+.arch-plot button:hover:after {
+  border: 1px solid #f7dd9e;
+  background: #efb95c;
+  transform: rotate(45deg);
+  border-radius: 1px;
+  box-shadow:
+    0 0 0 4px #c8913a4a,
+    0 0 16px #dd973d;
+}
+.arch-caption {
+  padding: 6px 24px 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+.arch-rejected,
+.arch-method {
+  padding: 14px 24px;
+  color: var(--muted);
+}
+.arch-rejected .arch-tags {
+  margin: 10px 0;
+}
+.arch-method svg {
+  vertical-align: middle;
+}
+.arch-generator > * + * {
+  margin-top: 12px;
+}
+.arch-generator code,
+.arch-generator small {
+  display: block;
+}
+.arch-generator code {
+  font-size: 0.8rem;
+  background: #0f1114;
+  padding: 10px;
+}
+.architect summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+.arch-stats {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--thin);
+  border: 1px solid var(--thin);
+}
+.arch-stats > div {
+  background: #131619;
+  padding: 11px;
+}
+.arch-stats strong {
+  font-size: 1.35rem;
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+.arch-up {
+  color: var(--teal);
+}
+.arch-down {
+  color: #ea9b83;
+}
+.arch-rank > * {
+  display: grid;
+  grid-template-columns: minmax(0, 2.6fr) repeat(4, minmax(0, 0.8fr));
+  text-align: right;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 11px 22px;
+  border-bottom: 1px solid var(--thin);
+  font-variant-numeric: tabular-nums;
+}
+.arch-rank span:first-child {
+  text-align: left;
+}
+.arch-rank > div {
+  color: var(--muted);
+  font-size: 0.88rem;
+  background: #070a0c55;
+}
+.arch-rank button {
+  color: var(--ink);
+}
+.arch-rank button:hover {
+  background: #ffffff09;
+}
+.arch-rank button[aria-pressed="true"] {
+  background: #bb904915;
+  box-shadow: inset 3px 0 #d1a269;
+  color: #edcc97;
+}
+.arch-more {
+  padding: 12px;
+  width: 100%;
+}
+@media (max-width: 1180px) {
+  nav {
+    gap: 10px;
+  }
+  .arch-inset {
+    padding: 16px;
+  }
+  .arch-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .arch-rank > * {
+    padding-inline: 14px;
+  }
+}
+@media (min-width: 881px) and (max-width: 1090px) {
+  .bar {
+    gap: 10px;
+  }
+  nav button {
+    font-size: 0.92rem;
+    gap: 5px;
+    padding-inline: 0;
+  }
+  .bar .settings button:first-child {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 920px) {
+  .arch-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .arch-setup {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arch-setup > button {
+    grid-column: 1/-1;
+  }
+  .arch-goals {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  nav {
+    gap: 0;
+  }
+  nav button {
+    font-size: clamp(0.68rem, 3vw, 0.8rem);
+    padding-inline: 0;
+  }
+  .arch-setup {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 15px;
+  }
+  .arch-goals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arch-work,
+  .architect,
+  .arch-work .stack {
+    gap: 12px;
+  }
+  .arch-rank > * {
+    grid-template-columns: 1.9fr 1fr 0.85fr 0.65fr;
+    gap: 5px;
+    font-size: 0.88rem;
+  }
+  .arch-rank span:nth-child(4) {
+    display: none;
+  }
+  .arch-stats > div {
+    padding: 8px;
+  }
+  .arch-stats strong {
+    font-size: 1.1rem;
+  }
+  .arch-stats small {
+    font-size: 0.8rem;
+  }
+  .arch-graph {
+    font-size: 0.75rem;
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .arch-caption,
+  .arch-method,
+  .arch-rejected {
+    padding-inline: 14px;
+  }
+  .arch-results .sectionHead {
+    gap: 7px;
+  }
+  .arch-work h2 {
+    font-size: 1.04rem;
+  }
+}

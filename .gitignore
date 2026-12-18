@@ -10,6 +10,8 @@ __pycache__/
 *.sqlite*
 *.build
 *.xml
+*.xarch
+*.xsearch
 *.json
 !package*.json
 !tsconfig.json

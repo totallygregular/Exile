@@ -9,6 +9,7 @@ import {
 import { createRoot } from "react-dom/client";
 import {
   Compass,
+  DraftingCompass,
   Shield,
   Archive,
   FlaskConical,
@@ -39,6 +40,7 @@ import { Overview, Roster, ActivityDialog } from "./overview";
 import { Inspector, GoalsDialog, Simulation } from "./inspector";
 import { Stash, ItemDialog, CurrencyDialog } from "./stash";
 import { Lab, PlanDialog } from "./lab";
+import { Architect } from "./architect-page";
 
 function Logo() {
   return (
@@ -164,7 +166,7 @@ function Overlay({ m }: { m: Modal }) {
     case "currency":
       return <CurrencyDialog id={m.id} name={m.name} />;
     case "plan":
-      return <PlanDialog id={m.id} />;
+      return <PlanDialog id={m.id} draft={m.draft} />;
   }
 }
 function Frame({ children }: { children: ReactNode }) {
@@ -320,7 +322,7 @@ function App() {
           ? "Cloud sync"
           : "Local sync";
   const last = state.status.lastImport || data.snapshots[0]?.at;
-  const IconList = [Compass, Shield, Archive, FlaskConical];
+  const IconList = [Compass, Shield, Archive, FlaskConical, DraftingCompass];
   return (
     <AppContext.Provider
       value={{
@@ -394,7 +396,9 @@ function App() {
                 ? "Character Inspector"
                 : page === "Stash"
                   ? "Account Stash"
-                  : page}
+                  : page === "Architect"
+                    ? "Exile Architect"
+                    : page}
           </h1>
           <div className="heroActions">
             {page === "Characters" && id ? null : (
@@ -445,6 +449,8 @@ function App() {
           )
         ) : page === "Stash" ? (
           <Stash key={id || "items"} initial={id} />
+        ) : page === "Architect" ? (
+          <Architect />
         ) : (
           <Lab />
         )}

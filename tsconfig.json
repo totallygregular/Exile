@@ -14,6 +14,8 @@
   },
   "files": [
     "src/main.tsx",
+    "src/architect.test.ts",
+    "tests/architect.spec.ts",
     "src/domain.test.ts",
     "vite.config.ts",
     "tests/flows.spec.ts",

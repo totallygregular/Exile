@@ -18,42 +18,57 @@ import {
   Empty,
 } from "./ui";
 import { character, download, buildInfo, trade, type Plan } from "./domain";
+import { readSearch } from "./architect";
+
+function infoFor(filename: string, raw: string) {
+  if (!raw.startsWith("XARCH1:")) return buildInfo(filename, raw);
+  const batch = readSearch(raw);
+  return {
+    title: filename.replace(/\.xarch$/i, ""),
+    details: [
+      batch.rows.length + " Architect variants",
+      batch.engine,
+      batch.assumptions,
+    ].join("\n"),
+  };
+}
 function cost(p: Plan) {
   return p.shopping.reduce((sum, i) => sum + (i.owned ? 0 : i.cost), 0);
 }
 function describe(p: Plan) {
   if (!p.attachment) return "";
   try {
-    return buildInfo(p.filename, p.attachment).details;
+    return infoFor(p.filename, p.attachment).details;
   } catch {
     return "Unrecognized attachment";
   }
 }
-export function PlanDialog({ id }: { id?: string }) {
+export function PlanDialog({ id, draft }: { id?: string; draft?: Plan }) {
   const { plans, defaultLeague, save, roster, items } = useApp();
   const e = plans.find((x) => x.subject === id);
   const [p, set] = useState<Plan>(
-    e?.data || {
-      name: "",
-      stage: "Concept",
-      league: defaultLeague,
-      character: "",
-      budget: 0,
-      unit: "Exalted Orb",
-      guide: "",
-      interactions: "",
-      shopping: [],
-      research: "",
-      attachment: "",
-      filename: "",
-    },
+    e?.data ||
+      draft || {
+        name: "",
+        stage: "Concept",
+        league: defaultLeague,
+        character: "",
+        budget: 0,
+        unit: "Exalted Orb",
+        guide: "",
+        interactions: "",
+        shopping: [],
+        research: "",
+        attachment: "",
+        filename: "",
+      },
   );
   const [message, error] = useState(""),
     [code, update] = useState("");
   const [details, preview] = useState(() => describe(p));
   function attach(filename: string, raw: string) {
     try {
-      const info = buildInfo(filename, raw);
+      const info = infoFor(filename, raw);
       set((old) => ({
         ...old,
         name: old.name || info.title,
@@ -65,7 +80,7 @@ export function PlanDialog({ id }: { id?: string }) {
       update("");
     } catch {
       error(
-        "Use a PoE2 .build guide, PoB XML or an export code up to 1.5 million characters.",
+        "Use a .build guide, PoB XML, Architect .xarch or an export code up to 1.5 million characters.",
       );
     }
   }
@@ -86,10 +101,11 @@ export function PlanDialog({ id }: { id?: string }) {
         <details open={!!p.attachment}>
           <summary>Import or view build file</summary>
           <label>
-            PoE2 guide or Path of Building export
+            PoE2 guide or Path of Building export{" "}
+            <small>Also accepts Architect .xarch files</small>
             <input
               type="file"
-              accept=".build,.xml,.txt"
+              accept=".build,.xml,.txt,.xarch"
               onChange={async (ev) => {
                 const file = ev.target.files?.[0];
                 if (file)
@@ -306,7 +322,7 @@ export function PlanDialog({ id }: { id?: string }) {
   );
 }
 export function Lab() {
-  const { plans, show, league } = useApp();
+  const { plans, show, league, go } = useApp();
   const [q, search] = useState(""),
     [stage, filter] = useState("All stages");
   const rows = plans.filter(
@@ -336,6 +352,9 @@ export function Lab() {
       }
     >
       <div className="toolbar">
+        <button onClick={() => go("Architect")}>
+          Compare in Architect <ChevronRight />
+        </button>
         <Filter
           value={q}
           onChange={search}

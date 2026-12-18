@@ -21,6 +21,7 @@ import {
   character,
   type Entry,
   type Kind,
+  type Plan,
   type Snap,
   orbs,
   stale,
@@ -28,13 +29,20 @@ import {
   date,
 } from "./domain";
 
-export const pages = ["Overview", "Characters", "Stash", "Build Lab"] as const;
+export const pages = [
+  "Overview",
+  "Characters",
+  "Stash",
+  "Build Lab",
+  "Architect",
+] as const;
 export type Page = (typeof pages)[number];
 export type Modal = {
   type:
     "sync" | "activity" | "currency" | "item" | "plan" | "goals" | "simulation";
   id?: string;
   name?: string;
+  draft?: Plan;
 };
 export type Show = (m: Modal | null) => void;
 export type Context = ReturnType<typeof account> &

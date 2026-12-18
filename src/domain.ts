@@ -294,30 +294,8 @@ export function buildInfo(filename: string, raw: string) {
         .join("\n\n"),
     };
   }
-  let xml = raw.trim();
-  if (!xml.startsWith("<")) {
-    const bytes = Uint8Array.from(
-      atob(xml.replace(/-/g, "+").replace(/_/g, "/")),
-      (c) => c.charCodeAt(0),
-    );
-    let size = 0;
-    xml = "";
-    const decoder = new TextDecoder();
-    const stream = new Unzlib((chunk, final) => {
-      size += chunk.length;
-      if (size > 5000000) throw Error("Export is too large");
-      xml += decoder.decode(chunk, { stream: !final });
-    });
-    for (let i = 0; i < bytes.length; i += 1024)
-      stream.push(bytes.slice(i, i + 1024), i + 1024 >= bytes.length);
-  }
-  if (/<!DOCTYPE/i.test(xml)) throw Error("Unsupported XML");
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
-  const b = doc.querySelector(
-    "PathOfBuilding2 > Build, PathOfBuilding > Build",
-  );
-  if (!b || doc.querySelector("parsererror"))
-    throw Error("Expected PoB XML or a PoB export code.");
+  const doc = pobDocument(raw);
+  const b = doc.querySelector("Build")!;
   return {
     title: filename.replace(/\.[^.]+$/, ""),
     details: [
@@ -339,6 +317,37 @@ export function buildInfo(filename: string, raw: string) {
       .filter(Boolean)
       .join("\n\n"),
   };
+}
+export function inflate(raw: string, limit: number) {
+  let xml = "";
+  const bytes = Uint8Array.from(
+    atob(raw.replace(/-/g, "+").replace(/_/g, "/")),
+    (c) => c.charCodeAt(0),
+  );
+  let size = 0;
+  const decoder = new TextDecoder();
+  const stream = new Unzlib((chunk, final) => {
+    size += chunk.length;
+    if (size > limit) throw Error("Export is too large");
+    xml += decoder.decode(chunk, { stream: !final });
+  });
+  for (let i = 0; i < bytes.length; i += 1024)
+    stream.push(bytes.slice(i, i + 1024), i + 1024 >= bytes.length);
+  return xml;
+}
+export function pobDocument(raw: string) {
+  if (raw.length > 1500000) throw Error("Export is too large");
+  const xml = raw.trim().startsWith("<")
+    ? raw.trim()
+    : inflate(raw.trim(), 5000000);
+  if (/<!DOCTYPE/i.test(xml)) throw Error("Unsupported XML");
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const b = doc.querySelector(
+    "PathOfBuilding2 > Build, PathOfBuilding > Build",
+  );
+  if (!b || doc.querySelector("parsererror"))
+    throw Error("Expected PoB XML or a PoB export code.");
+  return doc;
 }
 export function download(filename: string, value: string) {
   const a = document.createElement("a");
