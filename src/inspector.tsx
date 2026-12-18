@@ -10,6 +10,8 @@ import {
   Clock3,
   BookOpen,
   Map as RouteMap,
+  LayoutGrid,
+  List,
   ChevronRight,
 } from "lucide-react";
 import {
@@ -32,6 +34,9 @@ import {
   type Snap,
 } from "./domain";
 import { local, request } from "./api";
+import { Loadout } from "./loadout-view";
+import { PassiveMap } from "./passive-map";
+import "./loadout.css";
 
 const clean = (s: string) => s.replace(/\[([^\]|]*\|)?([^\]]+)\]/g, "$2");
 function tipText(x: unknown): string {
@@ -95,7 +100,15 @@ function Tooltip({ item: i }: { item: Gear }) {
     </article>
   );
 }
-function GearTab({ snap, skills }: { snap: Snap; skills: boolean }) {
+function GearTab({
+  snap,
+  skills,
+  visual,
+}: {
+  snap: Snap;
+  skills: boolean;
+  visual: boolean;
+}) {
   const c = character(snap);
   const order = [
     "Weapon",
@@ -120,6 +133,8 @@ function GearTab({ snap, skills }: { snap: Snap; skills: boolean }) {
     ? c.skills
     : [...[...c.equipment].sort((a, b) => rank(a) - rank(b)), ...c.jewels];
   const [active, set] = useState(0);
+  if (visual && list.length)
+    return <Loadout c={c} skills={skills} Tip={Tooltip} />;
   return list.length ? (
     <div className="gear">
       <div className={skills ? "skills" : "slots"}>
@@ -146,9 +161,16 @@ function GearTab({ snap, skills }: { snap: Snap; skills: boolean }) {
     <Empty>No entries in this snapshot.</Empty>
   );
 }
-function Passives({ snap }: { snap: Snap }) {
+function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
   const [q, search] = useState("");
   const p = character(snap).passives;
+  if (visual)
+    return (
+      <PassiveMap
+        snap={snap}
+        fallback={<Passives snap={snap} visual={false} />}
+      />
+    );
   return (
     <div className="pad">
       <Filter
@@ -347,6 +369,8 @@ export function Inspector({ id }: { id: string }) {
   const all = history(id);
   const [tab, change] = useState("Equipment"),
     [selected, select] = useState("");
+  const [lists, setLists] = useState<Record<string, boolean>>({});
+  const visual = !lists[tab];
   const e = all.find((x) => x.id === selected) || all[0];
   if (!e) return <Empty>Character unavailable.</Empty>;
   const c = character(e),
@@ -395,6 +419,30 @@ export function Inspector({ id }: { id: string }) {
       />
       <Panel
         title={tab}
+        extra={
+          ["Equipment", "Skills", "Passives"].includes(tab) ? (
+            <div className="inspect-switch">
+              <button
+                aria-pressed={visual}
+                onClick={() => setLists({ ...lists, [tab]: false })}
+              >
+                <LayoutGrid />
+                {tab === "Passives"
+                  ? "Tree"
+                  : tab === "Skills"
+                    ? "Sockets"
+                    : "Loadout"}
+              </button>
+              <button
+                aria-pressed={!visual}
+                onClick={() => setLists({ ...lists, [tab]: true })}
+              >
+                <List />
+                List
+              </button>
+            </div>
+          ) : undefined
+        }
         icon={
           (
             {
@@ -410,7 +458,7 @@ export function Inspector({ id }: { id: string }) {
         {tab === "Compare" ? (
           <Comparison all={all} />
         ) : tab === "Passives" ? (
-          <Passives snap={e} />
+          <Passives key={e.id} snap={e} visual={visual} />
         ) : tab === "Journal" ? (
           <div className="pad">
             {note?.goals.map((g, i) => (
@@ -422,7 +470,12 @@ export function Inspector({ id }: { id: string }) {
             </button>
           </div>
         ) : (
-          <GearTab key={e.id + tab} snap={e} skills={tab === "Skills"} />
+          <GearTab
+            key={e.id + tab}
+            snap={e}
+            skills={tab === "Skills"}
+            visual={visual}
+          />
         )}
       </Panel>
     </div>

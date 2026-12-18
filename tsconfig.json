@@ -16,6 +16,8 @@
     "src/main.tsx",
     "src/architect.test.ts",
     "src/campaign.test.ts",
+    "src/inspector.test.ts",
+    "tests/inspector.spec.ts",
     "tests/campaign.spec.ts",
     "tests/architect.spec.ts",
     "src/domain.test.ts",

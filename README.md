@@ -51,6 +51,16 @@ Rebuild after frontend changes. Restart after Python or worker settings changes.
 4. **Build Lab** stores experiments, goals, budgets and missing purchases. Link only official trade URLs. Import a JSON PoE2 `.build`, PoB XML or compressed export code. The preview summarizes readable sections and keeps the original text as a downloadable attachment. Review attached files for private information before saving. Limits are 1.5 million characters of source and 5 MB decompressed for codes. Mark plans **Active** to display them on Overview.
 5. Character data and PoB simulations are separate. The optional **PoB simulation** control reads the active GUI through the existing `Documents\PoB2\upstream\client.py` bridge. Set `EXILE_POB_BRIDGE` if that checkout moves. Verify the active build before using numbers. Missing tree labels fall back to node IDs and class codes. No PoB OAuth tokens are read.
 
+## Character inspector
+
+Open **Characters** and select an import. The visual views are read-only. Use **List** in each tab to return to the original inspector.
+
+- **Equipment** places gear by slot, with flasks and charms below. Swaps and jewels have separate entries. Hover or focus an item, pin the details to keep them visible, or tap for a close-up on a phone.
+- **Skills** lines up each skill with its reported sockets. Empty rings mark gaps. Select a support to read its own modifiers. Item and gem images load on demand from static `web.poecdn.com` links in the import, with the page referrer suppressed. Offline or missing artwork uses symbols.
+- **Passives** opens on your allocated path. Use **Full tree**, **Ascendancy** where available, or search by name, stat or ID and press Enter to jump between matches. Drag to pan and scroll or pinch to zoom. With the map focused, arrow keys pan, plus and minus zoom and Home resets the view. Tap a node for details. Gold tracks allocations and class starts. Blue identifies weapon sets. An active character guide with numbered tree IDs adds a dashed green route and **Next point**. The guide never changes the import.
+
+The version 1.0 map uses original symbols and positions, connections and labels from [Path of Building Community PoE2 v0.26.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.26.0). See the [notice](public/passive-map-license.txt). Unmatched IDs stay in the list. Imports without a compatible map open the list automatically. To regenerate the public map, run `uv run python scripts/passive_map.py`. It verifies the pinned source digest and reads no account files. The app caches the public map with the shell.
+
 ## AI assistant
 
 Use [AGENTS.md](AGENTS.md) for the queries and write rules. Restart the MCP client or start a fresh Codex chat after registration. Check with `codex mcp get exile-account`. Remove with `codex mcp remove exile-account`. The server runs over stdio, reads the Windows user's SQLite database, and records writes even when cloud sync is offline. Leave the companion running for automatic import and replication.

@@ -85,6 +85,12 @@ export type Plan = z.infer<typeof edits.plan>;
 export type Item = z.infer<typeof edits.item>;
 export type Money = z.infer<typeof edits.currency>;
 export type Gear = {
+  id?: string;
+  icon?: string;
+  socket?: number;
+  gemSockets?: string[];
+  frameType?: number;
+  gemSkill?: unknown;
   name?: string;
   typeLine?: string;
   inventoryId?: string;

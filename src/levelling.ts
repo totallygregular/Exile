@@ -145,6 +145,7 @@ export function guideAt(plan: Plan, g: Guide, c: Character) {
     const row = labels.get(i + 1);
     return {
       point: i + 1,
+      hash: row?.hash,
       name: row?.name || v.id,
       hint: row?.detail || v.additional_text,
       owned: row ? allocated.has(row.hash) : undefined,

@@ -7,6 +7,7 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Supabase migration, private owner access, offline queue and conflict handling
 - [x] Local MCP tool suite and bridge integration
 - [x] Account overview, roster and inspector
+- [x] Visual loadout, linked supports and interactive 1.0 passive map with optional guide overlay, touch details and list views
 - [x] Manual league stash, currency ledger, build lab and file support
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests

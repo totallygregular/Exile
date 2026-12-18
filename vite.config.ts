@@ -31,7 +31,10 @@ export default defineConfig(({ mode }) => {
           })),
         },
         workbox: {
-          globPatterns: ["**/*.{html,css,js,png,webp,svg,woff2}"],
+          globPatterns: [
+            "**/*.{html,css,js,png,webp,svg,woff2}",
+            "passives-*.json",
+          ],
           navigateFallbackDenylist: [/^\/api\//],
         },
       }),
