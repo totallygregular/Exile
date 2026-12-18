@@ -1,0 +1,77 @@
+# Exile · Wraeclast Companion
+
+A personal Path of Exile 2 PWA with a Windows companion, a local MCP server and optional Supabase replication. PoB2 performs all character downloads. Exile only reads the resulting JSON. Currency and stash entries are manual. The Build Lab never changes a character, the game or PoB.
+
+## Start on Windows
+
+Use PowerShell in the checkout. Install Node 22.18+ and uv, then run the following once.
+
+```powershell
+uv sync --frozen --python 3.13
+npm ci
+npm run build
+.\scripts\Exile.ps1 Start
+```
+
+Open [the local companion](http://127.0.0.1:7321/). Use the browser’s install option for a standalone window. For a foreground server use `uv run python -m exile serve`. For a temporary synthetic account use `uv run python -m exile demo --port 7322` and visit [the demo](http://127.0.0.1:7322/). Demo data is discarded on exit. For development, run `npm run dev` alongside the companion. Leave both Vite variables unset for localhost.
+
+| PowerShell command | Effect |
+| --- | --- |
+| `.\scripts\Exile.ps1 Status` | Check watcher, cloud and queue |
+| `.\scripts\Exile.ps1 Retry` | Re-read the response and attempt sync immediately |
+| `.\scripts\Exile.ps1 Stop` | Stop this checkout’s background watcher |
+| `.\scripts\Exile.ps1 EnableStartup` | Opt into a current-user Startup shortcut |
+| `.\scripts\Exile.ps1 DisableStartup` | Remove only the Exile shortcut |
+| `.\scripts\Exile.ps1 RegisterMCP` | Register the absolute stdio launcher with Codex |
+| `uv run python -m exile view-login` | Open a temporary local window for the linked app login |
+
+Rebuild after frontend changes. Restart after Python or worker settings changes. Keep the checkout in place while startup or MCP uses its paths. Re-register after moving. Closing a browser tab leaves the watcher running. Keep the service bound to loopback. The local app trusts this PC’s users and processes. It checks Host and browser origin, requires a custom header and serves no cross-origin API. Do not expose it through a tunnel or port forward.
+
+## Use your account
+
+1. In PoB2 use its native importer to download an individual character. The watcher checks `%APPDATA%\Path of Building Community (PoE2)\poe_api_response.json` on startup and every second. PoEAPI.lua overwrites that file for different endpoints. Roster responses are skipped. Wait for a successful import before the next download because a response replaced between polls cannot be recovered. Use **Settings → Retry sync** for a manual read.
+2. **Characters** supports league, class, ascendancy and name filters. Inspect equipment or skills by hovering, focusing or tapping. Expand sockets, runes and full imported fields for detail. Compare two snapshots of one character. Old data is marked stale after 48 hours. Timestamps come from file modification time. A canonical SHA-256 digest prevents duplicate snapshots. A repeated identical download does not create another history entry.
+3. **Stash** accepts English Ctrl+C item text, optional tab locations and item assignments. An em dash means no balance recorded. All leagues sums tracked balances by currency. Filter by league for spending decisions. Change an absolute balance with a reason to append a transaction.
+4. **Build Lab** stores experiments, goals, budgets and missing purchases. Link only official trade URLs. Import a JSON PoE2 `.build`, PoB XML or compressed export code. The preview summarizes readable sections and keeps the original text as a downloadable attachment. Review attached files for private information before saving. Limits are 1.5 million characters of source and 5 MB decompressed for codes. Mark plans **Active** to display them on Overview.
+5. Character data and PoB simulations are separate. The optional **PoB simulation** control reads the active GUI through the existing `Documents\PoB2\upstream\client.py` bridge. Set `EXILE_POB_BRIDGE` if that checkout moves. Verify the active build before using numbers. Missing tree labels fall back to node IDs and class codes. No PoB OAuth tokens are read.
+
+## AI assistant
+
+Use [AGENTS.md](AGENTS.md) for the queries and write rules. Restart the MCP client or start a fresh Codex chat after registration. Check with `codex mcp get exile-account`. Remove with `codex mcp remove exile-account`. The server runs over stdio, reads the Windows user's SQLite database, and records writes even when cloud sync is offline. Leave the companion running for automatic import and replication.
+
+For an eligible private ChatGPT app, use the [OpenAI Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels) with a private stdio profile. Use the exact command and arguments shown by `codex mcp get exile-account`. Configure the tunnel for the owner's private app only. Run `tunnel-client doctor --profile exile-account --explain` and `tunnel-client run --profile exile-account` after configuration. Check discovery and `get_sync_status` before enabling writes. This requires a separate ChatGPT connection. Keep tunnel credentials outside Git. Never publish the stdio process as an unauthenticated endpoint.
+
+## Backup and recovery
+
+Private data lives in `%LOCALAPPDATA%\Exile\account.sqlite3`. Override the folder with `EXILE_HOME` for isolated testing. Keep backups on protected storage outside Git. The database and JSON exports contain full responses, notes and attachments in plaintext. Credentials are separate.
+
+```powershell
+$backup = Join-Path $env:LOCALAPPDATA ("Exile-backup-" + (Get-Date -Format yyyyMMdd-HHmmss) + ".sqlite3")
+uv run python -m exile backup $backup
+```
+
+**Settings → Export private account** also downloads JSON, including all revisions visible to this client. Refresh before exporting. Local exports include archived conflicts. For recovery, stop Exile and close MCP clients. Move the existing database to a safe backup location. Restore refuses to replace an existing database. Use either a SQLite backup or an unmodified Exile JSON export.
+
+```powershell
+uv run python -m exile restore $backup
+.\scripts\Exile.ps1 Start
+.\scripts\Exile.ps1 Status
+```
+
+Verify history locally before enabling cloud sync. SQLite restores preserve the account binding and sync cursor. For cloud loss or migration to a different dedicated project, recover a JSON export in a fresh profile, authorize the new owner, then link. JSON rows are queued again and reconcile by event ID. A cloud-only recovery can also start from an empty profile linked to the original account. Unsynced local changes require a local backup. Restore never resets the remote database.
+
+## Test
+
+Docker is required for the isolated policy test. Chromium checks use a temporary account on port 7349. The cloud bundle test uses mocked HTTP on port 7350. The private-file test skips when no matching local response exists.
+
+```powershell
+uv run python -m pytest -q
+uv run python tests/rls.py
+npm test
+npm run build
+npx playwright install chromium
+npm run e2e
+node scripts/test-cloud.mjs
+```
+
+See [cloud deployment](DEPLOYMENT.md) and [progress](PROGRESS.md) for remaining operations and verification limits.

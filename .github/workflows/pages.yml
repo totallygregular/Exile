@@ -1,0 +1,57 @@
+name: Publish Exile
+on:
+  workflow_dispatch:
+    inputs:
+      approval:
+        description: 'After owner approval type publish poe.gregular.org'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: exile-pages
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.repository == 'totallygregular/Exile' && inputs.approval == 'publish poe.gregular.org' && github.ref_name == github.event.repository.default_branch
+    uses: ./.github/workflows/checks.yml
+  package:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify the configured Pages domain
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .cname)" = poe.gregular.org
+      - uses: actions/configure-pages@v5
+      - run: npm ci
+      - run: npm run build
+        env:
+          EXILE_PAGES: '1'
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
