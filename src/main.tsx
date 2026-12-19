@@ -243,7 +243,11 @@ function App() {
     [notice, notify] = useState("");
   const [modal, open] = useState<Modal | null>(null),
     [league, filter] = useState("");
-  const [route, routeTo] = useState<{ page: Page; id?: string }>({
+  const [route, routeTo] = useState<{
+    page: Page;
+    id?: string;
+    treeAct?: number;
+  }>({
     page: "Overview",
   });
   const sequence = useRef(0),
@@ -295,9 +299,9 @@ function App() {
     fail("");
     open(m);
   };
-  const go: Context["go"] = (page, id) => {
+  const go: Context["go"] = (page, id, treeAct) => {
     show(null);
-    routeTo({ page, id });
+    routeTo({ page, id, treeAct });
     window.scrollTo(0, 0);
   };
   const save: Context["save"] = async (kind, d, e, subject) => {
@@ -452,7 +456,7 @@ function App() {
           <Overview />
         ) : page === "Characters" ? (
           id ? (
-            <Inspector id={id} />
+            <Inspector id={id} treeAct={route.treeAct} />
           ) : (
             <Roster />
           )

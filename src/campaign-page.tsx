@@ -8,6 +8,7 @@ import {
   Flag,
   Gem,
   MapPin,
+  Network,
   Milestone,
   Route,
   Search,
@@ -25,13 +26,11 @@ import {
 } from "./domain";
 import { useApp, Panel, Empty } from "./ui";
 import { write } from "./api";
-import { acts, steps, changeSteps, countSteps } from "./campaign";
+import { acts, steps, changeSteps, countSteps, resumeAct } from "./campaign";
 import { readGuide, guideAt, type Guide } from "./levelling";
 import { changesFor, trackedCharacter } from "./passive-progress";
-import "./campaign.css";
+import { CampaignStep } from "./campaign-step";
 
-const labels = { story: "Story", permanent: "Permanent", optional: "Optional" };
-const keyFor = (s: string) => "stop-" + s;
 type PlanEntry = Entry<"plan">;
 export function Campaign({ initial }: { initial?: string }) {
   const { league, roster, plans, go } = useApp();
@@ -91,7 +90,7 @@ function Tracker({
   picker: ReactNode;
 }) {
   const c = character(snap);
-  const { notes, refresh } = useApp();
+  const { notes, refresh, go } = useApp();
   const note = notes.find((e) => e.subject === c.id);
   const changes = changesFor(snap, note);
   const before = note?.data.campaign || [];
@@ -100,12 +99,7 @@ function Tracker({
   const saving = useRef(false);
   const done = new Set(pending ?? before);
   const progress = countSteps(steps, done);
-  const firstMissing = steps.find(
-    (s) => s.kind !== "optional" && !done.has(s.id),
-  );
-  const [opened, open] = useState<number[]>([
-    Number(firstMissing?.id.split("-")[0]) || 1,
-  ]);
+  const [opened, open] = useState<number[]>(() => [resumeAct(done)]);
   const [hide, hideDone] = useState(false),
     [extras, optional] = useState(true),
     [only, permanent] = useState(false);
@@ -161,7 +155,7 @@ function Tracker({
     const n = Number(next.id.split("-")[0]);
     open((list) => [...new Set([...list, n])]);
     requestAnimationFrame(() => {
-      const el = document.getElementById(keyFor(next.id));
+      const el = document.getElementById("stop-" + next.id);
       el?.scrollIntoView({ block: "center" });
       el?.querySelector("input")?.focus({ preventScroll: true });
     });
@@ -197,6 +191,22 @@ function Tracker({
           />
         </div>
         <div className="camp-jump">
+          <button
+            className="outline camp-tree"
+            disabled={!!pending}
+            onClick={() =>
+              go(
+                "Characters",
+                c.id,
+                opened.length === 1
+                  ? opened[0]
+                  : Number(next?.id.split("-")[0]) || 1,
+              )
+            }
+          >
+            <Network />
+            Skill tree
+          </button>
           <button className="primary" onClick={jump} disabled={!next}>
             <MapPin />
             {next
@@ -206,7 +216,7 @@ function Tracker({
                 : "No matching steps"}
           </button>
           <button
-            className="outline"
+            className="outline camp-book"
             aria-expanded={guideVisible}
             onClick={() => showGuide(!guideVisible)}
           >
@@ -399,43 +409,15 @@ function Tracker({
                       )}
                     </div>
                     {rows.map((s) => (
-                      <label
+                      <CampaignStep
                         key={s.id}
-                        id={keyFor(s.id)}
-                        className={
-                          "camp-row " +
-                          s.kind +
-                          (done.has(s.id) ? " checked" : "")
+                        step={s}
+                        checked={done.has(s.id)}
+                        disabled={!!pending || !!error}
+                        onCheck={(id, checked) =>
+                          save(changeSteps(before, [id], checked))
                         }
-                      >
-                        <input
-                          type="checkbox"
-                          checked={done.has(s.id)}
-                          disabled={!!pending || !!error}
-                          onChange={(e) =>
-                            save(changeSteps(before, [s.id], e.target.checked))
-                          }
-                        />
-                        <span className="camp-area">
-                          <b>{s.area}</b>
-                          <small>
-                            {s.kind === "permanent" ? (
-                              <Gem />
-                            ) : s.kind === "story" ? (
-                              <Flag />
-                            ) : (
-                              <CornerDownRight />
-                            )}
-                            {labels[s.kind]}
-                          </small>
-                        </span>
-                        <span className="camp-task">
-                          {s.objective}
-                          {s.reward && (
-                            <span className="camp-reward">{s.reward}</span>
-                          )}
-                        </span>
-                      </label>
+                      />
                     ))}
                   </div>
                 )}

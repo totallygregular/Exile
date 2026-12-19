@@ -69,6 +69,12 @@ Open **Characters** and select an import. Use **List** in each tab to see the sa
 - **Skills** lines up each skill with its reported sockets. Empty rings mark gaps. Select a support to read its own modifiers. Item and gem images load on demand from static `web.poecdn.com` links in the import, with the page referrer suppressed. Offline or missing artwork uses symbols.
 - **Passives** opens on your allocated path. Hover for details. Drag to pan and scroll or pinch to zoom. Search by name, stat or ID and press Enter to jump between matches. With the map focused, arrow keys pan, plus and minus zoom and Home resets the view. Gold tracks allocations and class starts. Blue identifies weapon sets.
 
+### Campaign and tree together
+
+Choose an act in **Campaign** and select **Skill tree**. You can also use **Act guide** in **Characters → Passives → Tree** on the latest compatible import. The checklist opens automatically for an active guide with mapped passive points. It sits beside the tree, including in full screen, and below it on narrow screens.
+
+Choose an act number, use **Hide done** to clear checked stops from view, or select the pinned area name to jump to the next story or permanent step. The checklist scrolls independently and uses the same character progress as Campaign. Passive **Undo**, **Reset to import** and new imports leave checkmarks intact.
+
 ### Tracking passive points between imports
 
 On the latest snapshot, click or tap a passive to mark it allocated. Click again to remove it, including points in the import. Enter toggles the selected node when the map is focused. Switch **Track clicks** to **Inspect only** to explore without recording changes. **Undo** reverses the last action. **Reset to import** clears your changes. Historical snapshots are view-only.

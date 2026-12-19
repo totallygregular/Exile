@@ -52,7 +52,7 @@ export type Context = ReturnType<typeof account> &
     league: string;
     defaultLeague: string;
     show: Show;
-    go: (page: Page, id?: string) => void;
+    go: (page: Page, id?: string, treeAct?: number) => void;
     save: (
       kind: Kind,
       data: unknown,

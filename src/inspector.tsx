@@ -162,7 +162,15 @@ function GearTab({
     <Empty>No entries in this snapshot.</Empty>
   );
 }
-function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
+function Passives({
+  snap,
+  visual,
+  treeAct,
+}: {
+  snap: Snap;
+  visual: boolean;
+  treeAct?: number;
+}) {
   const tracker = usePassiveTracker(snap);
   const list = (
     <PassiveList
@@ -171,7 +179,11 @@ function Passives({ snap, visual }: { snap: Snap; visual: boolean }) {
       changes={tracker.changes}
     />
   );
-  return visual ? <PassiveMap tracker={tracker} fallback={list} /> : list;
+  return visual ? (
+    <PassiveMap tracker={tracker} fallback={list} initialAct={treeAct} />
+  ) : (
+    list
+  );
 }
 function PassiveList({
   snap,
@@ -386,10 +398,10 @@ export function Simulation() {
     </Dialog>
   );
 }
-export function Inspector({ id }: { id: string }) {
+export function Inspector({ id, treeAct }: { id: string; treeAct?: number }) {
   const { go, history, show, notes } = useApp();
   const all = history(id);
-  const [tab, change] = useState("Equipment"),
+  const [tab, change] = useState(treeAct ? "Passives" : "Equipment"),
     [selected, select] = useState("");
   const [lists, setLists] = useState<Record<string, boolean>>({});
   const visual = !lists[tab];
@@ -482,7 +494,7 @@ export function Inspector({ id }: { id: string }) {
         {tab === "Compare" ? (
           <Comparison all={all} />
         ) : tab === "Passives" ? (
-          <Passives key={e.id} snap={e} visual={visual} />
+          <Passives key={e.id} snap={e} visual={visual} treeAct={treeAct} />
         ) : tab === "Journal" ? (
           <div className="pad">
             {note?.goals.map((g, i) => (

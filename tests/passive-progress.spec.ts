@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { acts } from "../src/campaign";
 import type { Entry, Snap } from "../src/domain";
 test.use({ serviceWorkers: "block" });
 
@@ -182,6 +183,8 @@ test("click through the guide, undo, remove, persist and replace on import", asy
   await expect(page.locator(".map-tracking")).toContainText(
     "Historical import",
   );
+  await expect(button("Act guide")).toHaveCount(0);
+  await expect(page.locator(".act-guide")).toHaveCount(0);
   await next.click();
   await canvas.click();
   await expect(next).toContainText("2. Spreading Shocks");
@@ -213,8 +216,128 @@ test("a failed save rolls back and dragging or inspecting never spends points", 
   await expect(page.getByRole("alert")).toContainText("Revision changed");
   await expect(next).toContainText("2. Spreading Shocks");
   await expect(page.locator(".map-actions")).toContainText("As imported");
+  const stop = page.locator("#stop-1-beach input");
+  await stop.check();
+  await expect(stop).not.toBeChecked();
+  expect(note.data.campaign).toEqual(["1-beira"]);
   await page.setViewportSize({ width: 320, height: 680 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+});
+
+test("checklist and passive clicks share the journal without undoing one another", async ({
+  page,
+}) => {
+  const { button, note, open, errors, reimport } = await setup(page);
+  const guide = page.getByRole("complementary", { name: "Act progression" });
+  const status = page.locator(".map-actions");
+  const beach = page.locator("#stop-1-beach input");
+  const beira = page.locator("#stop-1-beira input");
+  await expect(guide).toBeVisible();
+  await expect(beira).toBeChecked();
+  await expect(guide.locator(".act-progress")).toContainText("The Riverbank");
+  await beach.check();
+  await button("Allocate next").click();
+  await page.locator("#stop-1-mud input").check();
+  await expect(status).toContainText("1 manual change");
+  await expect(guide.locator(".act-progress")).toContainText("The Grelwood");
+  const campaign = ["1-beira", "1-beach", "1-mud"];
+  expect(note.data).toMatchObject({
+    campaign,
+    goals: ["Existing goal"],
+    notes: "Keep this",
+    passiveTracker: { snapshot: "one", toggled: [11578] },
+  });
+  await button("Hide done").click();
+  await expect(beach).toHaveCount(0);
+  await button("Undo").click();
+  await expect(status).toContainText("As imported");
+  expect(note.data.campaign).toEqual(campaign);
+  await button("Allocate next").click();
+  await button("Reset to import").click();
+  await expect(status).toContainText("As imported");
+  expect(note.data.campaign).toEqual(campaign);
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Campaign", exact: true })
+    .click();
+  await expect(beach).toBeChecked();
+  await beira.uncheck();
+  await expect(page.locator(".camp-legend small")).toHaveText(
+    "Saved to character",
+  );
+  await open();
+  await expect(guide.locator(".act-progress")).toContainText("Clearfell");
+  await expect(beira).not.toBeChecked();
+  await expect(beach).toBeChecked();
+  reimport();
+  await open();
+  await expect(beach).toBeChecked();
+  await expect(beira).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
+
+test("campaign shortcut, split view, full screen and narrow layouts", async ({
+  page,
+}) => {
+  const { button, note, errors } = await setup(page);
+  const canvas = page.locator(".map-surface canvas");
+  const guide = page.locator(".act-guide");
+  await page
+    .locator("main")
+    .getByRole("button", { name: "Campaign", exact: true })
+    .click();
+  await button("Go to Act 4").click();
+  await button("Skill tree").click();
+  await expect(button("Go to Act 4")).toHaveAttribute("aria-pressed", "true");
+  await expect(guide.locator("#stop-4-ship")).toBeInViewport();
+  const map = (await canvas.boundingBox())!;
+  const panel = (await guide.boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(map.x + map.width - 1);
+  expect(panel.y).toBe(map.y);
+  expect(panel.height).toBe(map.height);
+  await button("Next point").click();
+  await button("Act guide").click();
+  await expect(guide).toHaveCount(0);
+  expect((await canvas.boundingBox())!.width).toBeGreaterThan(map.width);
+  await button("Act guide").click();
+  await expect(button("Go to Act 4")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".map-detail")).toContainText("Spreading Shocks");
+  await button("Full screen").click();
+  await expect(button("Exit full screen")).toBeVisible();
+  await button("Go to Act 6").click();
+  await expect(guide.locator("#stop-6-oriana")).toBeAttached();
+  const list = guide.locator(".act-list");
+  await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await guide.locator(".map-next").click();
+  await expect(guide.locator(".camp-row").first()).toBeInViewport();
+  await button("Exit full screen").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".map-workspace").scrollIntoViewIfNeeded();
+  await expect(canvas).toBeInViewport({ ratio: 0.95 });
+  await expect(guide).toBeInViewport({ ratio: 0.95 });
+  expect((await guide.boundingBox())!.y).toBeGreaterThan(
+    (await canvas.boundingBox())!.y,
+  );
+  expect(note.version).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("resume the first incomplete act, including permanent rewards but skipping optional stops", async ({
+  page,
+}) => {
+  const { note, button, open } = await setup(page);
+  note.data.campaign = acts[0].steps
+    .filter((s) => s.kind !== "optional")
+    .map((s) => s.id);
+  await open();
+  await expect(button("Go to Act 2")).toHaveAttribute("aria-pressed", "true");
+  await button("Go to Act 1").click();
+  await expect(page.locator(".act-progress")).toContainText("Act complete");
+  await page.locator("#stop-1-beira input").uncheck();
+  await expect(page.locator(".map-actions")).toContainText("As imported");
+  await open();
+  await expect(button("Go to Act 1")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".act-progress")).toContainText("Clearfell");
 });

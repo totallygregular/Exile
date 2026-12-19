@@ -52,6 +52,10 @@ test("visual equipment, linked supports, passive navigation and list fallback", 
   await expect(page.locator(".map-status")).toContainText("2 / 3 IDs mapped");
   const map = page.locator(".map-surface canvas");
   await expect(map).toBeVisible();
+  await expect(button("Act guide")).toHaveAttribute("aria-pressed", "false");
+  await button("Act guide").click();
+  await expect(page.locator(".act-guide")).toBeVisible();
+  await button("Act guide").click();
   await button("Full tree").click();
   await button("Ascendancy").click();
   await expect(button("Ascendancy")).toHaveAttribute("aria-pressed", "true");

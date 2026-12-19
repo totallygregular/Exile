@@ -129,7 +129,13 @@
   background: none;
   padding: 3px 5px;
 }
+.map-workspace {
+  display: flex;
+  min-height: 0;
+}
 .map-surface {
+  flex: 1;
+  min-width: 0;
   position: relative;
   isolation: isolate;
   height: clamp(440px, 66dvh, 800px);
@@ -231,9 +237,11 @@
 .map-note {
   padding: 15px 20px 0;
 }
-.map-layout:fullscreen .map-surface {
+.map-layout:fullscreen .map-workspace {
   flex: 1;
   min-height: 180px;
+}
+.map-layout:fullscreen .map-surface {
   height: auto;
 }
 .map-layout:fullscreen canvas {
@@ -247,7 +255,111 @@
   max-height: 25dvh;
   overflow-y: auto;
 }
+.act-guide {
+  contain: size;
+  width: clamp(19rem, 31%, 25rem);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 0;
+  border-left: 1px solid var(--rule);
+  background: #14161b;
+}
+.act-picker,
+.act-progress {
+  display: flex;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 6px;
+  background: #191919;
+}
+.act-picker b {
+  color: var(--gold);
+  font-family: var(--face);
+  margin-right: 4px;
+}
+.act-guide button {
+  min-height: 32px;
+  padding: 4px 7px;
+}
+.act-picker button {
+  flex: 1;
+}
+.act-progress {
+  padding-top: 0;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+.act-progress button {
+  font-size: 0.88rem;
+}
+.act-progress .map-next {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 5px;
+  background: transparent;
+  border-color: transparent;
+}
+.act-progress .map-next span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.act-list {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #685840 transparent;
+}
+.act-list .camp-row {
+  grid-template-columns: 18px 1fr;
+  gap: 3px 9px;
+  padding: 9px 12px;
+}
+.act-list .camp-area {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.act-list .camp-area small {
+  flex: none;
+}
+.act-list .camp-task {
+  grid-column: 2;
+  font-size: 0.92rem;
+}
 @media (max-width: 760px) {
+  .map-workspace {
+    flex-direction: column;
+  }
+  .map-workspace .map-surface {
+    flex: none;
+  }
+  .map-workspace:has(.act-guide) .map-surface {
+    height: clamp(220px, 36dvh, 420px);
+  }
+  .act-guide {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    width: 100%;
+    height: clamp(260px, 39dvh, 480px);
+  }
+  .map-layout:fullscreen .map-workspace {
+    min-height: 220px;
+  }
+  .map-layout:fullscreen .map-surface {
+    flex: 1;
+    min-height: 180px;
+  }
+  .map-layout:fullscreen .map-workspace:has(.act-guide) {
+    min-height: 425px;
+  }
+  .map-layout:fullscreen .act-guide {
+    flex: 1;
+    min-height: 245px;
+  }
   .map-tracking {
     padding: 7px 10px;
     gap: 8px;

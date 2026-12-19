@@ -768,6 +768,13 @@ export const acts = [
   ),
 ];
 export const steps = acts.flatMap((a) => a.steps);
+export function resumeAct(done: Set<string>) {
+  return (
+    acts.find((a) =>
+      a.steps.some((s) => s.kind !== "optional" && !done.has(s.id)),
+    )?.number ?? 1
+  );
+}
 export function countSteps(rows: Step[], done: Set<string>) {
   const total = rows.filter((r) => r.kind !== "optional");
   const completed = total.filter((r) => done.has(r.id)).length;

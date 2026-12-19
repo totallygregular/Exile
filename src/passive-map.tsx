@@ -19,6 +19,7 @@ import {
   RotateCcw,
   MousePointer2,
   PlusCircle,
+  Route,
 } from "lucide-react";
 import { character } from "./domain";
 import { canToggle } from "./passive-progress";
@@ -37,6 +38,8 @@ import {
   type VisibleNode,
 } from "./tree-model";
 import { draw } from "./tree-drawing";
+import { ActGuide } from "./act-guide";
+import { resumeAct } from "./campaign";
 import "./passive-map.css";
 
 let cached: Atlas | undefined;
@@ -56,9 +59,11 @@ async function loadTree() {
 export function PassiveMap({
   tracker,
   fallback,
+  initialAct,
 }: {
   tracker: Tracker;
   fallback: ReactNode;
+  initialAct?: number;
 }) {
   const { projected: snap, changes } = tracker;
   const c = character(snap);
@@ -121,7 +126,7 @@ export function PassiveMap({
         {fallback}
       </>
     );
-  return <MapPane tree={tree} tracker={tracker} />;
+  return <MapPane tree={tree} tracker={tracker} initialAct={initialAct} />;
 }
 
 const origin = { x: 0, y: 0 };
@@ -130,7 +135,15 @@ const midpoint = (a: Point, b: Point) => ({
   x: (a.x + b.x) / 2,
   y: (a.y + b.y) / 2,
 });
-function MapPane({ tree, tracker }: { tree: Tree; tracker: Tracker }) {
+function MapPane({
+  tree,
+  tracker,
+  initialAct,
+}: {
+  tree: Tree;
+  tracker: Tracker;
+  initialAct?: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const [expanded, expand] = useState(false);
@@ -147,6 +160,15 @@ function MapPane({ tree, tracker }: { tree: Tree; tracker: Tracker }) {
     };
   }, [tree, ascOnly]);
   const [guide, showGuide] = useState(!!tree.planned.length);
+  const [campaign, showCampaign] = useState(
+    !!initialAct || !!tree.planned.length,
+  );
+  const [act, selectAct] = useState(
+    () => initialAct ?? resumeAct(new Set(tracker.campaign)),
+  );
+  useLayoutEffect(() => {
+    if (initialAct) frame.current?.scrollIntoView({ block: "start" });
+  }, [initialAct]);
   const [tracking, track] = useState(true);
   const editable = tracker.latest && tracking;
   const follow = useRef<number | "restore" | null>(null);
@@ -331,6 +353,15 @@ function MapPane({ tree, tracker }: { tree: Tree; tracker: Tracker }) {
           )}
           {tracker.latest && (
             <button
+              aria-pressed={campaign}
+              onClick={() => showCampaign(!campaign)}
+            >
+              <Route />
+              Act guide
+            </button>
+          )}
+          {tracker.latest && (
+            <button
               aria-pressed={tracking}
               title={
                 tracking ? "Switch to inspect only" : "Enable click to allocate"
@@ -455,85 +486,90 @@ function MapPane({ tree, tracker }: { tree: Tree; tracker: Tracker }) {
           {tracker.error}
         </div>
       )}
-      <div className="map-surface">
-        <canvas
-          ref={canvas}
-          tabIndex={0}
-          aria-label={
-            "Passive tree. Drag or use arrow keys to pan. Use plus and minus to zoom. " +
-            (editable
-              ? "Click a node or press Enter on a selected node to toggle it."
-              : "Select a node to inspect it.")
-          }
-          style={{
-            cursor:
-              node && hover != null && editable && permitted(node)
-                ? "pointer"
-                : undefined,
-          }}
-          onPointerDown={start}
-          onPointerMove={drag}
-          onPointerUp={finish}
-          onPointerCancel={finish}
-          onLostPointerCapture={finish}
-          onPointerLeave={() => preview(undefined)}
-          onKeyDown={(e) => {
-            const delta: Record<string, Point> = {
-              ArrowLeft: { x: -70, y: 0 },
-              ArrowRight: { x: 70, y: 0 },
-              ArrowUp: { x: 0, y: -70 },
-              ArrowDown: { x: 0, y: 70 },
-            };
-            const d = delta[e.key];
-            if (d) {
-              auto.current = null;
-              move((v) => ({
-                ...v,
-                x: v.x + d.x / v.zoom,
-                y: v.y + d.y / v.zoom,
-              }));
-            } else if (e.key === "+" || e.key === "=") zoom(1.35);
-            else if (
-              e.key === "Enter" &&
-              !e.repeat &&
-              editable &&
-              pinned != null
-            ) {
-              const target = tree.byId.get(pinned);
-              if (target) toggle(target);
-            } else if (e.key === "-") zoom(1 / 1.35);
-            else if (e.key === "Home") focus(path);
-            else return;
-            e.preventDefault();
-          }}
-        />
-        <div className="map-zoom">
-          <button aria-label="Zoom in" onClick={() => zoom(1.35)}>
-            <Plus />
-          </button>
-          <button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>
-            <Minus />
-          </button>
-          {document.fullscreenEnabled && (
-            <button
-              aria-label={expanded ? "Exit full screen" : "Full screen"}
-              onClick={() => {
-                void (
-                  expanded
-                    ? document.exitFullscreen()
-                    : frame.current!.requestFullscreen()
-                ).catch(() => {});
-              }}
-            >
-              {expanded ? <Shrink /> : <Expand />}
+      <div className="map-workspace">
+        <div className="map-surface">
+          <canvas
+            ref={canvas}
+            tabIndex={0}
+            aria-label={
+              "Passive tree. Drag or use arrow keys to pan. Use plus and minus to zoom. " +
+              (editable
+                ? "Click a node or press Enter on a selected node to toggle it."
+                : "Select a node to inspect it.")
+            }
+            style={{
+              cursor:
+                node && hover != null && editable && permitted(node)
+                  ? "pointer"
+                  : undefined,
+            }}
+            onPointerDown={start}
+            onPointerMove={drag}
+            onPointerUp={finish}
+            onPointerCancel={finish}
+            onLostPointerCapture={finish}
+            onPointerLeave={() => preview(undefined)}
+            onKeyDown={(e) => {
+              const delta: Record<string, Point> = {
+                ArrowLeft: { x: -70, y: 0 },
+                ArrowRight: { x: 70, y: 0 },
+                ArrowUp: { x: 0, y: -70 },
+                ArrowDown: { x: 0, y: 70 },
+              };
+              const d = delta[e.key];
+              if (d) {
+                auto.current = null;
+                move((v) => ({
+                  ...v,
+                  x: v.x + d.x / v.zoom,
+                  y: v.y + d.y / v.zoom,
+                }));
+              } else if (e.key === "+" || e.key === "=") zoom(1.35);
+              else if (
+                e.key === "Enter" &&
+                !e.repeat &&
+                editable &&
+                pinned != null
+              ) {
+                const target = tree.byId.get(pinned);
+                if (target) toggle(target);
+              } else if (e.key === "-") zoom(1 / 1.35);
+              else if (e.key === "Home") focus(path);
+              else return;
+              e.preventDefault();
+            }}
+          />
+          <div className="map-zoom">
+            <button aria-label="Zoom in" onClick={() => zoom(1.35)}>
+              <Plus />
             </button>
-          )}
+            <button aria-label="Zoom out" onClick={() => zoom(1 / 1.35)}>
+              <Minus />
+            </button>
+            {document.fullscreenEnabled && (
+              <button
+                aria-label={expanded ? "Exit full screen" : "Full screen"}
+                onClick={() => {
+                  void (
+                    expanded
+                      ? document.exitFullscreen()
+                      : frame.current!.requestFullscreen()
+                  ).catch(() => {});
+                }}
+              >
+                {expanded ? <Shrink /> : <Expand />}
+              </button>
+            )}
+          </div>
+          <div className="map-legend">
+            <span>Allocated</span>
+            {sets && <span>Weapon set</span>}
+            {guide && <span className="map-next">Guide</span>}
+          </div>
         </div>
-        <div className="map-legend">
-          <span>Allocated</span>
-          {sets && <span>Weapon set</span>}
-          {guide && <span className="map-next">Guide</span>}
-        </div>
+        {tracker.latest && campaign && (
+          <ActGuide tracker={tracker} act={act} selectAct={selectAct} />
+        )}
       </div>
       <div className="map-foot">
         <div className="map-detail" aria-live="polite">

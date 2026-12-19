@@ -3,7 +3,9 @@ import { character, type Snap } from "./domain";
 import { useApp } from "./ui";
 import { write } from "./api";
 import { changesFor, trackedCharacter, toggled } from "./passive-progress";
+import { changeSteps } from "./campaign";
 
+type Progress = { changes?: number[]; campaign?: string[] };
 export type Tracker = ReturnType<typeof usePassiveTracker>;
 export function usePassiveTracker(snap: Snap) {
   const { notes, history, refresh } = useApp();
@@ -11,8 +13,8 @@ export function usePassiveTracker(snap: Snap) {
   const latest = history(id)[0]?.id === snap.id;
   const note = notes.find((n) => n.subject === id);
   const stored = changesFor(snap, latest ? note : undefined);
-  const [draft, display] = useState<number[] | null>(null);
-  const changes = latest ? (draft ?? stored) : [];
+  const [draft, display] = useState<Progress | null>(null);
+  const changes = latest ? (draft?.changes ?? stored) : [];
   const projected = useMemo(
     () =>
       changes.length
@@ -26,27 +28,35 @@ export function usePassiveTracker(snap: Snap) {
         : snap,
     [snap, changes],
   );
-  const pending = useRef<number[] | null>(null);
+  const pending = useRef<Progress | null>(null);
   const [error, fail] = useState("");
   const [last, remember] = useState<{
     before: number[];
     after: number[];
   } | null>(null);
 
-  // Apply clicks immediately. Only one journal revision is in flight at a time.
-  // Additional clicks replace the pending vector, never the surrounding journal.
-  async function commit(after: number[], undo = false) {
+  // Both panels edit the same journal revision. Merge each click into the
+  // latest pending state, including while the previous write is refreshing.
+  async function commit(after: Progress, undo = false) {
     if (!latest) return;
     const running = pending.current !== null;
-    remember(undo ? null : { before: pending.current ?? stored, after });
-    pending.current = after;
-    display(after);
+    if (after.changes)
+      remember(
+        undo
+          ? null
+          : {
+              before: pending.current?.changes ?? stored,
+              after: after.changes,
+            },
+      );
+    pending.current = { ...pending.current, ...after };
+    display(pending.current);
     fail("");
     if (running) return;
     let version = note?.version ?? 0;
     try {
       for (;;) {
-        const next: number[] = pending.current;
+        const next: Progress = pending.current;
         await write(
           "note",
           id,
@@ -54,9 +64,12 @@ export function usePassiveTracker(snap: Snap) {
             notes: "",
             goals: [],
             ...note?.data,
-            passiveTracker: next.length
-              ? { snapshot: snap.id, toggled: next }
-              : null,
+            campaign: next.campaign ?? note?.data.campaign,
+            passiveTracker: !next.changes
+              ? note?.data.passiveTracker
+              : next.changes.length
+                ? { snapshot: snap.id, toggled: next.changes }
+                : null,
           },
           version,
         );
@@ -68,7 +81,7 @@ export function usePassiveTracker(snap: Snap) {
     } catch (err) {
       remember(null);
       fail(
-        "Could not confirm passive changes. " +
+        "Could not confirm progress. " +
           (err instanceof Error
             ? err.message
             : "Refresh the account to check progress."),
@@ -81,7 +94,7 @@ export function usePassiveTracker(snap: Snap) {
   }
   const undo =
     last && JSON.stringify(last.after) === JSON.stringify(changes)
-      ? () => commit(last.before, true)
+      ? () => commit({ changes: last.before }, true)
       : undefined;
   return {
     latest,
@@ -90,7 +103,17 @@ export function usePassiveTracker(snap: Snap) {
     error,
     saving: draft !== null,
     undo,
-    reset: () => commit([]),
-    toggle: (node: number) => commit(toggled(pending.current ?? stored, node)),
+    campaign: draft?.campaign ?? note?.data.campaign ?? [],
+    check: (step: string, checked: boolean) =>
+      commit({
+        campaign: changeSteps(
+          pending.current?.campaign ?? note?.data.campaign ?? [],
+          [step],
+          checked,
+        ),
+      }),
+    reset: () => commit({ changes: [] }),
+    toggle: (node: number) =>
+      commit({ changes: toggled(pending.current?.changes ?? stored, node) }),
   };
 }
