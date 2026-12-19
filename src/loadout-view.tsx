@@ -65,11 +65,12 @@ function Art({
   );
 }
 
-type Pick = { g: Gear; label: string };
+export type LoadoutData = Pick<Character, "equipment" | "skills" | "jewels">;
+type Selection = { g: Gear; label: string };
 type Actions = {
   active: Gear;
-  preview: (p: Pick) => void;
-  select: (p: Pick) => void;
+  preview: (p: Selection) => void;
+  select: (p: Selection) => void;
 };
 function handlers(g: Gear, label: string, a: Actions) {
   return {
@@ -81,7 +82,7 @@ function handlers(g: Gear, label: string, a: Actions) {
     onClick: () => a.select({ g, label }),
   };
 }
-function PaperDoll({ c, a }: { c: Character; a: Actions }) {
+function PaperDoll({ c, a }: { c: LoadoutData; a: Actions }) {
   const { body, flasks, extra } = layout(c.equipment, c.jewels);
   function cell(pos: string, label: string, g?: Gear) {
     if (!g)
@@ -226,7 +227,7 @@ export function Loadout({
   skills,
   Tip,
 }: {
-  c: Character;
+  c: LoadoutData;
   skills: boolean;
   Tip: ComponentType<{ item: Gear }>;
 }) {
@@ -235,7 +236,7 @@ export function Loadout({
     : (c.equipment.find((i) => i.inventoryId === "Weapon") ??
       c.equipment[0] ??
       c.jewels[0]);
-  const [hover, set] = useState<Pick>({
+  const [hover, set] = useState<Selection>({
     g: initial,
     label: skills ? "Skill" : slot(initial),
   });

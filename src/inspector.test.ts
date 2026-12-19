@@ -85,6 +85,7 @@ const snap: Snap = {
     },
   },
 };
+const source = { ...snap.data, passives: snap.data.raw.character.passives };
 test("shipped tree has unique nodes, finite positions and intact links", () => {
   const ids = new Set(atlas.nodes.map((n) => n.id));
   expect(atlas.version).toBe("1_0");
@@ -100,7 +101,7 @@ test("shipped tree has unique nodes, finite positions and intact links", () => {
   ).toBe(true);
 });
 test("merge imported overrides and sets, keep unknown IDs and distinguish guide targets", () => {
-  const t = treeFor(atlas, snap, [
+  const t = treeFor(atlas, source, [
     { point: 1, name: "A", hash: 4 },
     { point: 2, name: "B", hash: 11578 },
   ]);
@@ -118,7 +119,7 @@ test("merge imported overrides and sets, keep unknown IDs and distinguish guide 
   expect(t.next?.id).toBe(11578);
   expect(t.next?.allocated).toBe(false);
   expect(
-    treeFor(atlas, snap, [
+    treeFor(atlas, source, [
       { point: 1, name: "Unknown" },
       { point: 2, name: "B", hash: 11578 },
     ]).next,
@@ -161,7 +162,7 @@ test("manual clicks are scoped to one snapshot and preserve imported weapon sets
   const restored = trackedCharacter(snap, toggled(toggled(diff, 4), 11578));
   expect(restored.passives).toEqual(original.data.raw.character.passives);
   expect(snap).toEqual(original);
-  const tree = treeFor(atlas, snap, []);
+  const tree = treeFor(atlas, source, []);
   for (const n of tree.nodes.filter(
     (n) => n.kind === "start" || n.kind === "motif" || n.kind === "ascendancy",
   ))

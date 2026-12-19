@@ -19,6 +19,8 @@ import {
 } from "./ui";
 import { character, download, buildInfo, trade, type Plan } from "./domain";
 import { readSearch } from "./architect";
+import { BuildInspector } from "./build-inspector";
+import { cost } from "./build-view";
 
 function infoFor(filename: string, raw: string) {
   if (!raw.startsWith("XARCH1:")) return buildInfo(filename, raw);
@@ -31,9 +33,6 @@ function infoFor(filename: string, raw: string) {
       batch.assumptions,
     ].join("\n"),
   };
-}
-function cost(p: Plan) {
-  return p.shopping.reduce((sum, i) => sum + (i.owned ? 0 : i.cost), 0);
 }
 function describe(p: Plan) {
   if (!p.attachment) return "";
@@ -321,10 +320,13 @@ export function PlanDialog({ id, draft }: { id?: string; draft?: Plan }) {
     </Dialog>
   );
 }
-export function Lab() {
+export function Lab({ id }: { id?: string }) {
   const { plans, show, league, go } = useApp();
   const [q, search] = useState(""),
     [stage, filter] = useState("All stages");
+  const selected = plans.find((p) => p.subject === id);
+  if (selected)
+    return <BuildInspector key={selected.subject} entry={selected} />;
   const rows = plans.filter(
     ({ data: p }) =>
       (!league || league === p.league) &&
@@ -371,7 +373,7 @@ export function Lab() {
         <button
           className="goal"
           key={subject}
-          onClick={() => show({ type: "plan", id: subject })}
+          onClick={() => go("Build Lab", subject)}
         >
           <BookOpen />
           <span>

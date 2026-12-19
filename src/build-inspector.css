@@ -1,0 +1,170 @@
+.hero.compact.build-banner {
+  height: 148px;
+}
+.build-inspector {
+  overflow-wrap: anywhere;
+  gap: 14px;
+}
+.build-inspector .build-actions {
+  justify-content: start;
+  gap: 12px 24px;
+}
+.build-actions .outline {
+  margin-left: auto;
+}
+.build-heading {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 24px;
+  background: linear-gradient(105deg, #ad813016, transparent 70%);
+}
+.build-heading > svg {
+  width: 48px;
+  height: 48px;
+  color: var(--gold);
+}
+.build-heading .identity strong {
+  margin: 3px 0;
+}
+.build-budget {
+  text-align: left;
+  max-width: 40%;
+}
+.panel > .build-source {
+  padding-block: 10px;
+  border-top: 1px solid var(--rule);
+}
+.build-source label {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  overflow-wrap: normal;
+}
+.build-source select {
+  flex: 1;
+  padding-block: 6px;
+}
+.build-source button {
+  text-align: left;
+}
+.build-source .build-download {
+  min-width: 0;
+  max-width: 100%;
+}
+.build-download span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.build-notes section h3 {
+  margin: 0 0 8px;
+}
+.build-notes p {
+  white-space: pre-wrap;
+  max-width: 84ch;
+  line-height: 1.6;
+}
+.build-milestone {
+  border-inline-start: 2px solid var(--gold);
+  background: #caa55b0c;
+  padding: 14px 18px;
+}
+.build-stats,
+.build-points {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  column-gap: 28px;
+}
+.build-stats > div,
+.build-shopping > div {
+  gap: 16px;
+  align-items: center;
+}
+.build-points > div,
+.build-shopping > div {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--thin);
+}
+.build-shopping > div {
+  display: flex;
+}
+.build-shopping > div > :nth-child(2) {
+  flex: 1;
+}
+.build-shopping > div > :nth-child(3) {
+  max-width: 30%;
+}
+.build-inspector .tooltip p {
+  white-space: pre-wrap;
+}
+@media (max-width: 680px) {
+  .hero.compact.build-banner {
+    height: 100px;
+    padding-top: 0;
+  }
+  .build-banner .eyebrow {
+    display: none;
+  }
+  .build-inspector {
+    gap: 12px;
+  }
+  .build-inspector .build-actions {
+    font-size: 0.9rem;
+    gap: 10px;
+  }
+  .build-actions .outline {
+    padding-inline: 9px;
+  }
+  .build-heading {
+    padding: 14px;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .build-heading > svg {
+    width: 32px;
+    height: 32px;
+  }
+  .build-budget {
+    max-width: 100%;
+    width: 100%;
+    justify-content: start;
+    border-top: 1px solid var(--thin);
+    padding-top: 8px;
+    font-size: 0.88rem;
+  }
+  .build-budget small {
+    display: inline;
+    margin-left: 10px;
+  }
+  .build-budget svg:last-child {
+    margin-left: auto;
+  }
+  .build-source label {
+    flex: 1;
+  }
+  .build-source:has(select) .build-download {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  .build-source:has(select) .build-download span,
+  .build-source .build-advice {
+    display: none;
+  }
+  .build-inspector .tabs button {
+    white-space: nowrap;
+    flex-basis: auto;
+  }
+  .build-inspector .tabs:has(:nth-child(6)) button {
+    flex-basis: 33%;
+  }
+  .build-shopping > div {
+    gap: 9px;
+  }
+}
+@media (max-width: 359px) {
+  .build-actions button svg {
+    display: none;
+  }
+}

@@ -85,6 +85,15 @@ Clicks sync in the private character journal against one snapshot. They leave ga
 
 The version 1.0 map uses original symbols and positions, connections and labels from [Path of Building Community PoE2 v0.26.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.26.0). See the [notice](public/passive-map-license.txt). Unmatched IDs stay in the list. Imports without a compatible map open the list automatically. To regenerate the public map, run `uv run python scripts/passive_map.py`. It verifies the pinned source digest and reads no account files. The app caches the public map with the shell.
 
+## Build inspector
+
+Open a saved plan in **Build Lab**, **Overview** or **Campaign**. Use **Edit plan** to change it. **Build plans** returns to the list with your search and stage filter intact. **View character** opens the separate import when the character name and league match.
+
+- **Equipment** and **Skills** use the character inspector's slots, linked supports and list views for the planned setup. A levelling guide starts at the linked character's level. Choose **Guide level** to preview a different level or all entries. Unassigned guides start at **All levels**.
+- **Passives** shows planned points on the 1.0 map where IDs are available. Use **Jump to guide point** for numbered routes. The list preserves unmapped entries. Inspecting a plan never records allocations or campaign progress.
+- PoB XML and codes use the saved active sets and enabled skills. **Stats** displays saved simulation results when present. Choose **Variant** for a different setup or encounter in an Architect archive. Exile does not recalculate the export.
+- **Guide** collects notes, skill interactions and research. **Shopping** shows recorded ownership, costs and trade links. Only available sections appear. You can still read a manual plan or download an unrecognised attachment.
+
 ## AI assistant
 
 Use [AGENTS.md](AGENTS.md) for the queries and write rules. Restart the MCP client or start a fresh Codex chat after registration. Check with `codex mcp get exile-account`. Remove with `codex mcp remove exile-account`. The server runs over stdio, reads the Windows user's SQLite database, and records writes even when cloud sync is offline. Leave the companion running for automatic import and replication.

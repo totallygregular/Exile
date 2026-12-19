@@ -46,18 +46,11 @@ export type Trial = z.infer<typeof schema>["rows"][number] & {
   elemental?: number;
 };
 export type Source = { key: string; title: string; raw: string; plan?: Plan };
-function readVariant(
-  row: z.infer<typeof schema>["rows"][number],
-  batch: string,
-  index: number,
-  source: string,
-  engine: string,
-  assumptions: string,
-): Trial {
-  const xml = pobDocument(row.xml);
-  if (xml.documentElement.tagName !== "PathOfBuilding2")
-    throw Error("Expected PoB2");
-  const b = xml.querySelector("PathOfBuilding2 > Build")!;
+// Inspectors can display a partial export even when it cannot be ranked.
+export function pobSections(xml: Document) {
+  const b = xml.querySelector(
+    "PathOfBuilding2 > Build, PathOfBuilding > Build",
+  )!;
   const stats: Trial["stats"] = Object.create(null);
   for (const s of b.querySelectorAll("PlayerStat")) {
     const k = s.getAttribute("stat"),
@@ -76,12 +69,33 @@ function readVariant(
   };
   const skillset = active("Skills", "SkillSet", "activeSkillSet");
   const groups = Array.from(skillset?.querySelectorAll("Skill") || []);
+  const mainGroup = groups[Number(b.getAttribute("mainSocketGroup") || 1) - 1];
+  const spec = active("Tree", "Spec", "activeSpec");
+  const enemy = active("Config", "ConfigSet", "activeConfigSet")
+    ?.querySelector('Input[name="enemyIsBoss"]')
+    ?.getAttribute("string");
+  const itemSet = active("Items", "ItemSet", "activeItemSet");
+  return { b, stats, groups, mainGroup, spec, itemSet, enemy };
+}
+
+function readVariant(
+  row: z.infer<typeof schema>["rows"][number],
+  batch: string,
+  index: number,
+  source: string,
+  engine: string,
+  assumptions: string,
+): Trial {
+  const xml = pobDocument(row.xml);
+  if (xml.documentElement.tagName !== "PathOfBuilding2")
+    throw Error("Expected PoB2");
+  const { b, stats, groups, mainGroup, spec, itemSet, enemy } =
+    pobSections(xml);
   const gems = (group?: Element) =>
     Array.from(group?.querySelectorAll("Gem") || [])
       .filter((g) => g.getAttribute("enabled") !== "false")
       .map((g) => g.getAttribute("nameSpec") || g.getAttribute("skillId") || "")
       .filter(Boolean);
-  const mainGroup = groups[Number(b.getAttribute("mainSocketGroup") || 1) - 1];
   const firstGem = mainGroup?.querySelector("Gem");
   const main =
     firstGem?.getAttribute("enabled") === "false"
@@ -103,7 +117,6 @@ function readVariant(
       .map(gems)
       .filter((g) => g.length),
   ];
-  const spec = active("Tree", "Spec", "activeSpec");
   const nodes = (spec?.getAttribute("nodes") || "")
     .split(",")
     .filter(Boolean)
@@ -115,9 +128,7 @@ function readVariant(
       i.textContent.trim().split(/\r?\n/)[1]?.trim(),
     ]),
   );
-  const gear = Array.from(
-    active("Items", "ItemSet", "activeItemSet")?.querySelectorAll("Slot") || [],
-  )
+  const gear = Array.from(itemSet?.querySelectorAll("Slot") || [])
     .filter((i) => !/(Swap| Set \d+)$/.test(i.getAttribute("name") || ""))
     .map((i) => items.get(i.getAttribute("itemId")) || "")
     .filter(Boolean);
@@ -140,9 +151,6 @@ function readVariant(
     stats.ManaRegenRecovery != null && stats.ManaPerSecondCost != null
       ? stats.ManaRegenRecovery - stats.ManaPerSecondCost
       : undefined;
-  const enemy = active("Config", "ConfigSet", "activeConfigSet")
-    ?.querySelector('Input[name="enemyIsBoss"]')
-    ?.getAttribute("string");
   return {
     ...row,
     id: batch + "-" + index,

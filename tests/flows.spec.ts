@@ -201,21 +201,39 @@ test("build lab file, code, shopping and ownership", async ({ page }) => {
   await page.getByLabel("Skill interactions").fill("Test interaction");
   await fit(page);
   await button(page, "Save plan").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByLabel("Plan stage").selectOption("Active");
   await page
     .getByPlaceholder("Search plans, gear or mechanics")
     .fill("interaction");
+  await expect(page.locator(".goal")).toHaveCount(1);
   await page.getByText("Arc", { exact: true }).click();
-  await expect(page.getByLabel("Owned")).toBeChecked();
-  await expect(page.getByLabel("Open trade")).toHaveAttribute(
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("h1")).toHaveText("Build Inspector");
+  await expect(page.locator(".build-heading")).toContainText("Level 70");
+  await expect(page.locator(".build-notes")).toContainText("Test interaction");
+  await button(page, "Shopping").click();
+  await expect(page.locator(".build-shopping")).toContainText("Owned");
+  await expect(page.getByLabel("Open trade for Storm Wand")).toHaveAttribute(
     "href",
     "https://www.pathofexile.com/trade2/search/poe2/Standard",
   );
   const exported = page.waitForEvent("download");
   await button(page, "PoB export.txt").click();
   expect((await exported).suggestedFilename()).toBe("PoB export.txt");
+  await fit(page);
+  await button(page, "Edit plan").click();
+  await expect(page.getByLabel("Owned")).toBeChecked();
   await button(page, "Remove item").click();
   await button(page, "Save plan").click();
+  await expect(page.locator(".build-shopping")).toContainText(
+    "No required items",
+  );
+  await button(page, "Build plans").click();
+  await expect(page.getByLabel("Plan stage")).toHaveValue("Active");
+  await expect(
+    page.getByPlaceholder("Search plans, gear or mechanics"),
+  ).toHaveValue("interaction");
   await fit(page);
 });
 test("mobile dashboard shortcuts, league changes, history and attachments", async ({

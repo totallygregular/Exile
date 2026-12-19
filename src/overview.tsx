@@ -338,7 +338,7 @@ function Goals() {
         <button
           key={subject}
           className="goal"
-          onClick={() => show({ type: "plan", id: subject })}
+          onClick={() => go("Build Lab", subject)}
         >
           <BookOpen />
           <span>

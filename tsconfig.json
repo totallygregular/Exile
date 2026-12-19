@@ -18,6 +18,7 @@
     "src/campaign.test.ts",
     "src/inspector.test.ts",
     "tests/inspector.spec.ts",
+    "tests/build-inspector.spec.ts",
     "tests/passive-progress.spec.ts",
     "tests/stash.spec.ts",
     "src/stash.test.ts",

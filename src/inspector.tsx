@@ -34,7 +34,7 @@ import {
   type Snap,
 } from "./domain";
 import { local, request } from "./api";
-import { Loadout } from "./loadout-view";
+import { Loadout, type LoadoutData } from "./loadout-view";
 import { PassiveMap } from "./passive-map";
 import { usePassiveTracker } from "./use-passive-tracker";
 import "./loadout.css";
@@ -101,16 +101,17 @@ function Tooltip({ item: i }: { item: Gear }) {
     </article>
   );
 }
-function GearTab({
-  snap,
+export function GearTab({
+  c,
   skills,
   visual,
+  Tip = Tooltip,
 }: {
-  snap: Snap;
+  c: LoadoutData;
+  Tip?: typeof Tooltip;
   skills: boolean;
   visual: boolean;
 }) {
-  const c = character(snap);
   const order = [
     "Weapon",
     "Helm",
@@ -134,8 +135,7 @@ function GearTab({
     ? c.skills
     : [...[...c.equipment].sort((a, b) => rank(a) - rank(b)), ...c.jewels];
   const [active, set] = useState(0);
-  if (visual && list.length)
-    return <Loadout c={c} skills={skills} Tip={Tooltip} />;
+  if (visual && list.length) return <Loadout c={c} skills={skills} Tip={Tip} />;
   return list.length ? (
     <div className="gear">
       <div className={skills ? "skills" : "slots"}>
@@ -156,7 +156,7 @@ function GearTab({
           </button>
         ))}
       </div>
-      <Tooltip key={active} item={list[active] || list[0]} />
+      <Tip key={active} item={list[active] || list[0]} />
     </div>
   ) : (
     <Empty>No entries in this snapshot.</Empty>
@@ -398,13 +398,35 @@ export function Simulation() {
     </Dialog>
   );
 }
+export function useInspectMode(tab: string) {
+  const [lists, setLists] = useState<Record<string, boolean>>({});
+  const visual = !lists[tab];
+  const toggle = ["Equipment", "Skills", "Passives"].includes(tab) ? (
+    <div className="inspect-switch">
+      <button
+        aria-pressed={visual}
+        onClick={() => setLists({ ...lists, [tab]: false })}
+      >
+        <LayoutGrid />
+        {tab === "Passives" ? "Tree" : tab === "Skills" ? "Sockets" : "Loadout"}
+      </button>
+      <button
+        aria-pressed={!visual}
+        onClick={() => setLists({ ...lists, [tab]: true })}
+      >
+        <List />
+        List
+      </button>
+    </div>
+  ) : undefined;
+  return { visual, toggle };
+}
 export function Inspector({ id, treeAct }: { id: string; treeAct?: number }) {
   const { go, history, show, notes } = useApp();
   const all = history(id);
   const [tab, change] = useState(treeAct ? "Passives" : "Equipment"),
     [selected, select] = useState("");
-  const [lists, setLists] = useState<Record<string, boolean>>({});
-  const visual = !lists[tab];
+  const { visual, toggle } = useInspectMode(tab);
   const e = all.find((x) => x.id === selected) || all[0];
   if (!e) return <Empty>Character unavailable.</Empty>;
   const c = character(e),
@@ -455,30 +477,7 @@ export function Inspector({ id, treeAct }: { id: string; treeAct?: number }) {
       />
       <Panel
         title={tab}
-        extra={
-          ["Equipment", "Skills", "Passives"].includes(tab) ? (
-            <div className="inspect-switch">
-              <button
-                aria-pressed={visual}
-                onClick={() => setLists({ ...lists, [tab]: false })}
-              >
-                <LayoutGrid />
-                {tab === "Passives"
-                  ? "Tree"
-                  : tab === "Skills"
-                    ? "Sockets"
-                    : "Loadout"}
-              </button>
-              <button
-                aria-pressed={!visual}
-                onClick={() => setLists({ ...lists, [tab]: true })}
-              >
-                <List />
-                List
-              </button>
-            </div>
-          ) : undefined
-        }
+        extra={toggle}
         icon={
           (
             {
@@ -508,7 +507,7 @@ export function Inspector({ id, treeAct }: { id: string; treeAct?: number }) {
         ) : (
           <GearTab
             key={e.id + tab}
-            snap={e}
+            c={c}
             skills={tab === "Skills"}
             visual={visual}
           />

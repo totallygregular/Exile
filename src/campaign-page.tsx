@@ -574,7 +574,7 @@ function GuideCard({
   plan: PlanEntry;
   guide: Guide;
 }) {
-  const { show } = useApp();
+  const { go } = useApp();
   const p = plan.data;
   const a = guideAt(p, guide, c);
   const first = a.passives.find((v) => !v.owned);
@@ -697,7 +697,7 @@ function GuideCard({
         ))}
       </details>
       <div className="camp-actions">
-        <button onClick={() => show({ type: "plan", id: plan.subject })}>
+        <button onClick={() => go("Build Lab", plan.subject)}>
           <BookOpen />
           Build Lab plan
         </button>

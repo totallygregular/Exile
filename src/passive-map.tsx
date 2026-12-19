@@ -56,19 +56,7 @@ async function loadTree() {
     throw Error();
   return (cached = data);
 }
-export function PassiveMap({
-  tracker,
-  fallback,
-  initialAct,
-}: {
-  tracker: Tracker;
-  fallback: ReactNode;
-  initialAct?: number;
-}) {
-  const { projected: snap, changes } = tracker;
-  const c = character(snap);
-  const supported = /^1\.0(?:\.|$)/.test(c.metadata?.version ?? "");
-  const { plans } = useApp();
+export function useAtlas(supported: boolean) {
   const [atlas, setAtlas] = useState<Atlas | null | undefined>(cached);
   useEffect(() => {
     if (!supported || atlas) return;
@@ -84,6 +72,22 @@ export function PassiveMap({
       live = false;
     };
   }, [supported, atlas]);
+  return atlas;
+}
+export function PassiveMap({
+  tracker,
+  fallback,
+  initialAct,
+}: {
+  tracker: Tracker;
+  fallback: ReactNode;
+  initialAct?: number;
+}) {
+  const { projected: snap, changes } = tracker;
+  const c = character(snap);
+  const supported = /^1\.0(?:\.|$)/.test(c.metadata?.version ?? "");
+  const { plans } = useApp();
+  const atlas = useAtlas(supported);
   const plan = plans.find(
     ({ data: p }) =>
       p.character === c.name &&
@@ -96,7 +100,7 @@ export function PassiveMap({
     const guide = plan && readGuide(plan);
     return treeFor(
       atlas,
-      snap,
+      { ...snap.data, passives: c.passives },
       plan && guide ? guideAt(plan, guide, c).passives : [],
       changes,
     );
@@ -135,14 +139,16 @@ const midpoint = (a: Point, b: Point) => ({
   x: (a.x + b.x) / 2,
   y: (a.y + b.y) / 2,
 });
-function MapPane({
+export function MapPane({
   tree,
   tracker,
   initialAct,
+  buildRoute,
 }: {
   tree: Tree;
-  tracker: Tracker;
+  tracker?: Tracker;
   initialAct?: number;
+  buildRoute?: { hash?: number; name?: string; hint?: string }[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -164,17 +170,18 @@ function MapPane({
     !!initialAct || !!tree.planned.length,
   );
   const [act, selectAct] = useState(
-    () => initialAct ?? resumeAct(new Set(tracker.campaign)),
+    () => initialAct ?? resumeAct(new Set(tracker?.campaign)),
   );
   useLayoutEffect(() => {
     if (initialAct) frame.current?.scrollIntoView({ block: "start" });
   }, [initialAct]);
   const [tracking, track] = useState(true);
-  const editable = tracker.latest && tracking;
+  const editable = tracker?.latest && tracking;
   const follow = useRef<number | "restore" | null>(null);
   const [pinned, pin] = useState<number>();
   const [hover, preview] = useState<number>();
   const node = tree.byId.get(hover ?? pinned ?? -1);
+  const step = node && buildRoute?.find((v) => v.hash === node.id);
   const [query, search] = useState("");
   const results = useMemo(() => matches(tree.nodes, query), [tree, query]);
   const highlights = useMemo(
@@ -239,9 +246,9 @@ function MapPane({
   }
   const next = tree.next;
   const permitted = (n: VisibleNode) =>
-    canToggle(n, tracker.projected.data.ascendancy);
+    canToggle(n, tracker?.projected.data.ascendancy);
   function toggle(n: VisibleNode, advance = guide) {
-    if (!tracker.latest || !permitted(n)) return;
+    if (!tracker?.latest || !permitted(n)) return;
     follow.current = advance && n.id === next?.id ? n.id : null;
     pin(n.id);
     preview(undefined);
@@ -336,7 +343,9 @@ function MapPane({
     <div className="map-layout" ref={frame}>
       <div className="map-top">
         <div className="passive-controls">
-          <button onClick={() => focus(path)}>Your path</button>
+          <button onClick={() => focus(path)}>
+            {tracker ? "Your path" : "Build path"}
+          </button>
           <button onClick={() => focus(tree.nodes)}>Full tree</button>
           {!!tree.asc.length && (
             <button
@@ -351,7 +360,7 @@ function MapPane({
               Guide
             </button>
           )}
-          {tracker.latest && (
+          {tracker?.latest && (
             <button
               aria-pressed={campaign}
               onClick={() => showCampaign(!campaign)}
@@ -360,7 +369,7 @@ function MapPane({
               Act guide
             </button>
           )}
-          {tracker.latest && (
+          {tracker?.latest && (
             <button
               aria-pressed={tracking}
               title={
@@ -408,6 +417,37 @@ function MapPane({
       </div>
       <div className="map-tracking">
         <div className="map-route" aria-live="polite">
+          {buildRoute && (
+            <select
+              aria-label="Jump to guide point"
+              value={
+                pinned != null && tree.byId.get(pinned)?.allocated ? pinned : ""
+              }
+              onChange={(e) => {
+                const target = tree.byId.get(Number(e.target.value));
+                if (target) focus([target], target);
+              }}
+            >
+              <option value="" disabled>
+                Jump to guide point
+              </option>
+              {buildRoute.map(({ hash, name }, i) => {
+                const target = hash == null ? undefined : tree.byId.get(hash);
+                return (
+                  <option
+                    key={i}
+                    disabled={!target}
+                    value={hash ?? "unknown-" + i}
+                  >
+                    {i + 1}.{" "}
+                    {name && name !== String(hash)
+                      ? name
+                      : target?.name || name}
+                  </option>
+                );
+              })}
+            </select>
+          )}
           {tree.total > 0 && (
             <strong>
               {tree.matched} / {tree.total}
@@ -445,7 +485,7 @@ function MapPane({
             </button>
           )}
         </div>
-        {tracker.latest ? (
+        {tracker?.latest ? (
           <div className="map-actions">
             <small role="status">
               {tracker.saving
@@ -478,10 +518,12 @@ function MapPane({
             </button>
           </div>
         ) : (
-          <small>Historical import · View only</small>
+          <small>
+            {tracker ? "Historical import" : "Build plan"} · View only
+          </small>
         )}
       </div>
-      {tracker.error && (
+      {tracker?.error && (
         <div className="map-warning" role="alert">
           {tracker.error}
         </div>
@@ -562,12 +604,12 @@ function MapPane({
             )}
           </div>
           <div className="map-legend">
-            <span>Allocated</span>
+            <span>{tracker ? "Allocated" : "Planned"}</span>
             {sets && <span>Weapon set</span>}
             {guide && <span className="map-next">Guide</span>}
           </div>
         </div>
-        {tracker.latest && campaign && (
+        {tracker?.latest && campaign && (
           <ActGuide tracker={tracker} act={act} selectAct={selectAct} />
         )}
       </div>
@@ -583,8 +625,12 @@ function MapPane({
                   : node.sets.length
                     ? "Set " + node.sets.join(" / ")
                     : node.allocated
-                      ? "Allocated"
-                      : "Unallocated"}
+                      ? tracker
+                        ? "Allocated"
+                        : "Planned"
+                      : tracker
+                        ? "Unallocated"
+                        : "Outside build"}
                 {node.manual ? " · Manual" : ""}
                 {guide && node.guide
                   ? " · Guide point " + node.guide.point
@@ -593,6 +639,16 @@ function MapPane({
               {node.stats?.map((s, i) => (
                 <div key={i}>{s}</div>
               ))}
+              {step && buildRoute && (
+                <div className="map-next">
+                  Guide point {buildRoute.indexOf(step) + 1}
+                  {step.name &&
+                    step.name !== String(step.hash) &&
+                    step.name !== node.name &&
+                    " · " + step.name}
+                  {step.hint && " · " + step.hint}
+                </div>
+              )}
               {guide && node.guide && node.guide.name !== node.name && (
                 <div className="map-next">Guide choice · {node.guide.name}</div>
               )}
@@ -618,7 +674,7 @@ function MapPane({
               : "All IDs matched"}{" "}
             · Tree 1.0
           </small>
-          {tracker.latest && (
+          {tracker?.latest && (
             <small>Manual changes last until the next import.</small>
           )}
         </div>

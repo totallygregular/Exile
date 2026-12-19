@@ -294,6 +294,7 @@ function App() {
       </Frame>
     );
   const { page, id } = route;
+  const inspectingBuild = page === "Build Lab" && !!id;
   const show = (m: Modal | null) => {
     sequence.current++;
     fail("");
@@ -396,7 +397,13 @@ function App() {
           </div>
         </div>
       </header>
-      <div className={"hero " + (page !== "Overview" ? "compact" : "")}>
+      <div
+        className={
+          "hero " +
+          (page !== "Overview" ? "compact" : "") +
+          (inspectingBuild ? " build-banner" : "")
+        }
+      >
         <div className="wrap">
           <div className="eyebrow">
             <span />
@@ -407,34 +414,38 @@ function App() {
               ? "Account Overview"
               : page === "Characters" && id
                 ? "Character Inspector"
-                : page === "Stash"
-                  ? "Account Stash"
-                  : page === "Architect"
-                    ? "Exile Architect"
-                    : page}
+                : inspectingBuild
+                  ? "Build Inspector"
+                  : page === "Stash"
+                    ? "Account Stash"
+                    : page === "Architect"
+                      ? "Exile Architect"
+                      : page}
           </h1>
-          <div className="heroActions">
-            {page === "Characters" && id ? null : (
-              <label className="league">
-                <Flag />
-                <select
-                  aria-label="League filter"
-                  value={league}
-                  onChange={(e) => filter(e.target.value)}
-                >
-                  <option value="">All leagues</option>
-                  {data.leagues.map((l) => (
-                    <option key={l}>{l}</option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
-            )}
-            <button title={date(last)} onClick={() => show({ type: "sync" })}>
-              <RefreshCw />
-              Last import {last ? ago(last).toLowerCase() : "unavailable"}
-            </button>
-          </div>
+          {!inspectingBuild && (
+            <div className="heroActions">
+              {page === "Characters" && id ? null : (
+                <label className="league">
+                  <Flag />
+                  <select
+                    aria-label="League filter"
+                    value={league}
+                    onChange={(e) => filter(e.target.value)}
+                  >
+                    <option value="">All leagues</option>
+                    {data.leagues.map((l) => (
+                      <option key={l}>{l}</option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </label>
+              )}
+              <button title={date(last)} onClick={() => show({ type: "sync" })}>
+                <RefreshCw />
+                Last import {last ? ago(last).toLowerCase() : "unavailable"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <main className="wrap">
@@ -467,7 +478,7 @@ function App() {
         ) : page === "Campaign" ? (
           <Campaign initial={id} />
         ) : (
-          <Lab />
+          <Lab id={id} />
         )}
         <div className="end">
           <span />✧<span />

@@ -10,6 +10,7 @@ const link = z.object({
 });
 const schema = z.object({
   description: hint,
+  ascendancy: z.string().catch(""),
   skills: z
     .array(link.extend({ support_skills: z.array(link).optional() }))
     .max(128),
@@ -126,6 +127,18 @@ export function guideAt(plan: Plan, g: Guide, c: Character) {
       c.equipment.some((i) => matches(v.unique_name!, i.name)),
     hint: v.additional_text,
   }));
+  const allocated = new Set([
+    ...c.passives.hashes,
+    ...Object.values(c.passives.specialisations ?? {}).flat(),
+  ]);
+  const passives = guideRoute(plan, g).map((row) => ({
+    ...row,
+    owned: row.hash != null ? allocated.has(row.hash) : undefined,
+  }));
+  return { levels, current, next, skills, gear, passives };
+}
+
+export function guideRoute(plan: Plan, g: Guide) {
   // Optional route annotations use a numbered label, description and final numeric tree ID.
   const labels = new Map<
     number,
@@ -140,19 +153,13 @@ export function guideAt(plan: Plan, g: Guide, c: Character) {
         hash: Number(m[4]),
       });
   }
-  const allocated = new Set([
-    ...c.passives.hashes,
-    ...Object.values(c.passives.specialisations ?? {}).flat(),
-  ]);
-  const passives = g.passives.map((v, i) => {
+  return g.passives.map((v, i) => {
     const row = labels.get(i + 1);
     return {
       point: i + 1,
       hash: row?.hash,
       name: row?.name || v.id,
       hint: row?.detail || v.additional_text,
-      owned: row ? allocated.has(row.hash) : undefined,
     };
   });
-  return { levels, current, next, skills, gear, passives };
 }

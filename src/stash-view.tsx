@@ -53,8 +53,10 @@ function getIndex() {
 }
 export function Index({
   children,
+  loading = "Opening stash…",
 }: {
   children: (index: Catalogue) => ReactNode;
+  loading?: string;
 }) {
   const [index, set] = useState<Catalogue | undefined>(cached);
   const [error, fail] = useState(false);
@@ -78,7 +80,7 @@ export function Index({
   if (!index)
     return (
       <div role="status" className="pad">
-        Opening stash…
+        {loading}
       </div>
     );
   return (

@@ -11,6 +11,7 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Per-snapshot passive tracking, automatic guide advancement, undo and import reset, shared with Campaign
 - [x] Act checklist alongside the passive tree, selected-act shortcut, full-screen and mobile layouts, and shared journal saves
 - [x] Manual league stash, currency ledger, build lab and file support
+- [x] Read-only Build Inspector for saved plans, guide levels, visual loadouts, planned passive routes, PoB results, Architect variants and shopping lists
 - [x] Visual stash grid, unique catalogue and per-league currency slots with keyboard, touch and list access
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests

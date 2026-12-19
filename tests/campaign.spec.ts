@@ -132,4 +132,10 @@ test("an active private guide follows the right character and level", async ({
   await expect(page.locator(".camp-guide")).not.toContainText("Example");
   await page.locator(".camp-character select").selectOption("test-Kaelthorn");
   await expect(page.locator(".camp-guide")).toHaveCount(0);
+  await page.locator(".camp-character select").selectOption("test-Vaelith");
+  await page.getByRole("button", { name: "Guide", exact: true }).click();
+  await page.getByRole("button", { name: "Build Lab plan" }).click();
+  await expect(page.locator("h1")).toHaveText("Build Inspector");
+  await expect(page.locator(".build-heading")).toContainText("Camp test");
+  await expect(page.locator(".gem-row")).toContainText("Spark");
 });

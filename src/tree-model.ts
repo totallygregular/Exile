@@ -1,4 +1,4 @@
-import { character, type Snap } from "./domain";
+import type { Character, Snapshot } from "./domain";
 
 export type Point = { x: number; y: number };
 export type Camera = Point & { zoom: number };
@@ -38,14 +38,15 @@ export type Branch = { a: VisibleNode; b: VisibleNode; radius: number };
 export type Tree = ReturnType<typeof treeFor>;
 export const plain = (s: string) =>
   s.replace(/\[([^\]|]*\|)?([^\]]+)\]/g, "$2");
+export type TreeSource = Pick<Snapshot, "base" | "ascendancy" | "nodes"> &
+  Pick<Character, "passives">;
 export function treeFor(
   atlas: Atlas,
-  snap: Snap,
+  source: TreeSource,
   route: RoutePoint[],
   changed: number[] = [],
 ) {
-  const c = character(snap),
-    p = c.passives;
+  const p = source.passives;
   const manual = new Set(changed);
   const allocated = new Set(p.hashes);
   const sets = new Map<number, string[]>();
@@ -60,24 +61,19 @@ export function treeFor(
   );
   const byId = new Map<number, VisibleNode>();
   for (const n of atlas.nodes) {
-    if (
-      n.requires &&
-      n.requires !== snap.data.ascendancy &&
-      !allocated.has(n.id)
-    )
+    if (n.requires && n.requires !== source.ascendancy && !allocated.has(n.id))
       continue;
-    const variation = n.variants?.[snap.data.base];
+    const variation = n.variants?.[source.base];
     const override = p.skill_overrides?.[n.id];
     const start =
-      n.classes?.includes(snap.data.base) ||
-      (n.kind === "ascendancy" && n.asc === snap.data.ascendancy);
+      n.classes?.includes(source.base) ||
+      (n.kind === "ascendancy" && n.asc === source.ascendancy);
     byId.set(n.id, {
       ...n,
       start: !!start,
       allocated: allocated.has(n.id),
       manual: manual.has(n.id),
-      name:
-        override?.name || variation?.name || snap.data.nodes[n.id] || n.name,
+      name: override?.name || variation?.name || source.nodes[n.id] || n.name,
       stats: (override?.stats || variation?.stats || n.stats || []).map(plain),
       guide: guide.get(n.id),
       sets: sets.get(n.id) ?? [],
@@ -93,7 +89,7 @@ export function treeFor(
   const missing = [...allocated].filter((id) => !byId.has(id));
   const owned = nodes.filter((n) => n.allocated);
   const path = nodes.filter((n) => !n.asc && (n.allocated || n.start));
-  const asc = nodes.filter((n) => n.asc && n.asc === snap.data.ascendancy);
+  const asc = nodes.filter((n) => n.asc && n.asc === source.ascendancy);
   const planned = nodes
     .filter((n) => n.guide)
     .sort((a, b) => a.guide!.point - b.guide!.point);
