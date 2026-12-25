@@ -1,6 +1,7 @@
 import { pobSections, readSearch, type Trial } from "./architect";
 import { gearName, pobDocument, slot, type Gear, type Plan } from "./domain";
-import { guideRoute, readGuide, skillName, type Guide } from "./levelling";
+import { guideRoute, readGuide, type Guide } from "./levelling";
+import { pobGemName, skillName } from "./gems";
 import { graphicUrl, normal, uniqueKey, type Catalogue } from "./stash-model";
 
 export function cost(p: Plan) {
@@ -108,10 +109,7 @@ function pobGem(g: Element): Gear {
   const level = g.getAttribute("level"),
     quality = g.getAttribute("quality");
   return {
-    typeLine:
-      g.getAttribute("nameSpec") ||
-      g.getAttribute("skillId") ||
-      skillName(g.getAttribute("gemId") || ""),
+    typeLine: pobGemName(g),
     rarity: "Gem",
     properties: level ? [{ name: "Level", values: [[level, 0]] }] : [],
     secDescrText: quality ? "Quality " + quality + "%" : "",

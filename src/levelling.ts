@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Plan, Character } from "./domain";
+import { skillName } from "./gems";
 
 const interval = z.tuple([z.number(), z.number()]).optional();
 const hint = z.string().optional();
@@ -46,27 +47,6 @@ export function stages(guide: string) {
       text: guide.slice(m.index! + m[0].length, lines[i + 1]?.index).trim(),
     }))
     .sort((a, b) => a.level - b.level);
-}
-export function skillName(id: string) {
-  const code = id
-    .split("/")
-    .pop()!
-    .replace(/^(SkillGem|SupportGem)/, "");
-  const aliases: Record<string, string> = {
-    StripAway: "Potent Exposure",
-    IgnitionThree: "Ignite III",
-    ExpediteTwo: "Short Fuse II",
-    MartialTempoTwo: "Rapid Attacks II",
-    MartialTempo: "Rapid Attacks I",
-  };
-  return Object.hasOwn(aliases, code)
-    ? aliases[code]
-    : code
-        .replace(/([a-z])([A-Z])/g, "$1 $2")
-        .replace(
-          / (One|Two|Three)$/,
-          (s) => ({ " One": " I", " Two": " II", " Three": " III" })[s] || s,
-        );
 }
 export function guideAt(plan: Plan, g: Guide, c: Character) {
   const range = (v: { level_interval?: [number, number] }) =>

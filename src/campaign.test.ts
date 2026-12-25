@@ -1,7 +1,9 @@
 import { test, expect } from "vitest";
 import { acts, steps, changeSteps, countSteps } from "./campaign";
 import { readGuide, guideAt } from "./levelling";
-import type { Plan, Character } from "./domain";
+import { buildInfo, type Plan, type Character } from "./domain";
+import { skillName } from "./gems";
+import { inspectPlan } from "./build-view";
 
 test("route keys are stable, rewards are labelled, and there are 12 distinct point pairs", () => {
   expect(acts.map((a) => a.number)).toEqual([1, 2, 3, 4, 5, 6]);
@@ -74,4 +76,65 @@ test("level, equipped names, sockets and actual allocated hashes drive guide hin
   expect(guideAt(plan, guide, { ...c, level: 20 }).skills).toEqual([]);
   for (const attachment of ["{", "XARCH1:abc", "<script>", "{}"])
     expect(readGuide({ ...plan, attachment })).toBeUndefined();
+});
+
+test("guide previews and equipped checks resolve native gem IDs independently of notes", () => {
+  const plan = {
+    guide: "",
+    interactions: "Galvanic Rounds → Elemental Armament II",
+    research: "",
+    attachment: JSON.stringify({
+      name: "Test",
+      skills: [
+        {
+          id: "Metadata/Items/Gem/SkillGemShockburstRounds",
+          additional_text: "Aim at a pack.",
+          support_skills: [
+            { id: "Metadata/Items/Gems/SupportGemPrimalArmamentTwo" },
+          ],
+        },
+      ],
+      inventory_slots: [],
+      passives: [],
+    }),
+  } as Plan;
+  const c: Character = {
+    id: "test",
+    name: "Test",
+    class: "Witch",
+    league: "Test",
+    jewels: [],
+    level: 100,
+    passives: { hashes: [] },
+    equipment: [],
+    skills: [
+      {
+        typeLine: "Galvanic Rounds",
+        socketedItems: [{ typeLine: "Elemental Armament II" }],
+      },
+    ],
+  };
+  expect(guideAt(plan, readGuide(plan)!, c).skills).toMatchObject([
+    {
+      name: "Galvanic Rounds",
+      equipped: true,
+      supports: [{ name: "Elemental Armament II", equipped: true }],
+    },
+  ]);
+  expect(inspectPlan(plan).skills).toMatchObject(c.skills);
+  expect(buildInfo("test.build", plan.attachment).details).toContain(
+    "Galvanic Rounds · Elemental Armament II · Aim at a pack.",
+  );
+});
+
+test("native IDs keep separate tiers, legacy aliases and unknown gems", () => {
+  expect(skillName("SkillGemGalvanicShards")).toBe("Shockburst Shards");
+  expect(skillName("SupportGemMartialTempo")).toBe("Rapid Attacks I");
+  expect(skillName("SupportGemMartialTempoTwo")).toBe("Rapid Attacks II");
+  expect(skillName("SupportGemColdPenetration")).toBe("Elemental Penetration");
+  expect(skillName("SupportGemElementalPenetration")).toBe(
+    "Elemental Penetration",
+  );
+  expect(skillName("SupportGemFutureSkillThree")).toBe("Future Skill III");
+  expect(skillName("constructor")).toBe("constructor");
 });

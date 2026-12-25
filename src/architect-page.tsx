@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { pobGemName } from "./gems";
 import {
   ArrowDownToLine,
   ArrowUpRight,
@@ -913,8 +914,7 @@ function Generate({ result }: { result: Result }) {
             const g = options[index],
               enabled = (i & (1 << bit)) === 0;
             g.setAttribute("enabled", String(enabled));
-            if (!enabled)
-              off.push(g.getAttribute("nameSpec") || "Support " + (index + 1));
+            if (!enabled) off.push(pobGemName(g) || "Support " + (index + 1));
           });
           const itemName = item ? "Item set " + item : "";
           const parts = [
@@ -976,7 +976,7 @@ function Generate({ result }: { result: Result }) {
               )
             }
           >
-            {g.getAttribute("nameSpec") || "Support " + (i + 1)}
+            {pobGemName(g) || "Support " + (i + 1)}
           </button>
         ))}
       </div>

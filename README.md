@@ -94,6 +94,12 @@ Open a saved plan in **Build Lab**, **Overview** or **Campaign**. Use **Edit pla
 - PoB XML and codes use the saved active sets and enabled skills. **Stats** displays saved simulation results when present. Choose **Variant** for a different setup or encounter in an Architect archive. Exile does not recalculate the export.
 - **Guide** collects notes, skill interactions and research. **Shopping** shows recorded ownership, costs and trade links. Only available sections appear. You can still read a manual plan or download an unrecognised attachment.
 
+### Gem names
+
+Exile resolves native guide IDs against the game's identifiers and PoB XML against PoB's own identifiers. The two can have different meanings even when spelled identically. The mapping is bundled locally, so saved attachments stay unchanged. Unknown IDs fall back to a readable label.
+
+Run `uv run python scripts/gem_names.py` to rebuild the name index from the pinned public PoB2 source. To update the catalogue, review the upstream revision and digest in that script and run the guide tests. See the [data notice](public/passive-map-license.txt).
+
 ## AI assistant
 
 Use [AGENTS.md](AGENTS.md) for the queries and write rules. Restart the MCP client or start a fresh Codex chat after registration. Check with `codex mcp get exile-account`. Remove with `codex mcp remove exile-account`. The server runs over stdio, reads the Windows user's SQLite database, and records writes even when cloud sync is offline. Leave the companion running for automatic import and replication.

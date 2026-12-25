@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Unzlib } from "fflate";
+import { pobGemName, skillName } from "./gems";
 
 export function parseItem(raw: string) {
   const [header, ...blocks] = raw
@@ -294,8 +295,8 @@ export function buildInfo(filename: string, raw: string) {
             support_skills?: { id: string }[];
           }) =>
             [
-              i.id.split("/").pop(),
-              ...(i.support_skills || []).map((j) => j.id.split("/").pop()),
+              skillName(i.id),
+              ...(i.support_skills || []).map((j) => skillName(j.id)),
               i.additional_text,
             ]
               .filter(Boolean)
@@ -324,9 +325,7 @@ export function buildInfo(filename: string, raw: string) {
         .filter(Boolean)
         .join(" · "),
       ...Array.from(doc.querySelectorAll("Skill")).map((i) =>
-        Array.from(i.querySelectorAll("Gem"))
-          .map((g) => g.getAttribute("nameSpec") || g.getAttribute("skillId"))
-          .join(" + "),
+        Array.from(i.querySelectorAll("Gem"), pobGemName).join(" + "),
       ),
       doc.querySelector("Notes")?.textContent,
     ]

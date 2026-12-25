@@ -235,6 +235,76 @@ test("Overview opens a guide at the linked level, with previews and an ordered r
   check();
 });
 
+test("native guide labels and socket details follow game IDs at each level", async ({
+  page,
+}) => {
+  const { open, button, check } = await setup(page, {
+    filename: "Gems.build",
+    attachment: JSON.stringify({
+      name: "Gem lookup",
+      skills: [
+        {
+          id: "Metadata/Items/Gem/SkillGemShockburstRounds",
+          level_interval: [14, 100],
+          support_skills: [{ id: "SupportGemPrimalArmamentTwo" }],
+        },
+        {
+          id: "Metadata/Items/Gems/SkillGemArtilleryBallista",
+          level_interval: [50, 100],
+          support_skills: [
+            {
+              id: "Metadata/Items/Gems/SupportGemFireInfusion",
+              additional_text: "Use with fire skills.",
+            },
+          ],
+        },
+      ],
+      passives: [],
+      inventory_slots: [],
+    }),
+  });
+  await open();
+  await button("Skills").click();
+  await page.getByLabel("Guide level").selectOption("49");
+  await expect(page.locator(".gem-row")).toHaveCount(1);
+  await page.getByLabel("Guide level").selectOption("100");
+  await expect(page.locator(".gem-row")).toHaveCount(2);
+  await button("Skill · Galvanic Rounds").hover();
+  const details = page.locator(".inspection");
+  await expect(details).toContainText("Galvanic Rounds");
+  await expect(details).toContainText("Elemental Armament II");
+  await button("Siege Ballista · Socket 1 · Fire Attunement").hover();
+  await expect(details).toContainText("Fire Attunement");
+  await expect(details).toContainText("Use with fire skills.");
+  await expect(page.locator(".visual-gear")).not.toContainText(
+    /Shockburst Rounds|Artillery Ballista|Fire Infusion|Primal Armament/,
+  );
+  check();
+});
+
+test("PoB XML gem IDs are distinct from game IDs and explicit names take priority", async ({
+  page,
+}) => {
+  const { open, button, check } = await setup(page, {
+    filename: "Gems.xml",
+    attachment: xml
+      .replace(
+        'nameSpec="Spark"',
+        'gemId="Metadata/Items/Gems/SkillGemArtilleryBallista"',
+      )
+      .replace(
+        'nameSpec="Arcane Surge"',
+        'nameSpec="Arcane Surge" gemId="SkillGemFrostbolt"',
+      ),
+  });
+  await open();
+  await button("Skills").click();
+  await expect(
+    button("Artillery Ballista · Socket 1 · Arcane Surge"),
+  ).toBeVisible();
+  check();
+});
+
 test("unassigned Architect variants are usable without ranking or an import", async ({
   page,
 }) => {

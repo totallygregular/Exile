@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pobGemName } from "./gems";
 import { inflate, pobDocument, type Character, type Plan } from "./domain";
 
 const name = z.string().trim().min(1).max(350);
@@ -94,7 +95,7 @@ function readVariant(
   const gems = (group?: Element) =>
     Array.from(group?.querySelectorAll("Gem") || [])
       .filter((g) => g.getAttribute("enabled") !== "false")
-      .map((g) => g.getAttribute("nameSpec") || g.getAttribute("skillId") || "")
+      .map(pobGemName)
       .filter(Boolean);
   const firstGem = mainGroup?.querySelector("Gem");
   const main =
