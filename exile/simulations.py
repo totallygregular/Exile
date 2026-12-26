@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -46,19 +47,16 @@ def configured():
         return Path(cfg.read_text(encoding="utf8").strip())
 
 
+REQUIRED = ("Launch.lua", "lua51.dll", "changelog.txt")
+HELPERS = ("HeadlessWrapper.lua", "_SimpleGraphic.def.lua")
+
+
 def engine_ready(path):
-    return (
+    return bool(
         path
         and path.is_absolute()
-        and all(
-            (path / name).is_file()
-            for name in (
-                "HeadlessWrapper.lua",
-                "Launch.lua",
-                "lua51.dll",
-                "changelog.txt",
-            )
-        )
+        and not (path / "first.run").exists()
+        and all((path / name).is_file() for name in REQUIRED)
     )
 
 
@@ -161,21 +159,88 @@ def process(queue, job, engine, stop):
                 return
 
 
-def run(stop):
+@contextmanager
+def worker_slot():
+    """The foreground helper and the server share one worker per profile."""
+    import msvcrt
+
+    s.HOME.mkdir(parents=True, exist_ok=True)
+    with (s.HOME / "simulation-worker.lock").open("a+b") as handle:
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            yield False
+        else:
+            try:
+                yield True
+            finally:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def run(stop, report=None):
+    last = None
+
+    def status(message):
+        nonlocal last
+        if report and last != message:
+            report(message)
+            last = message
+
+    while not stop.is_set():
+        if os.name != "nt":
+            return
+        try:
+            if engine_ready(configured()):
+                with worker_slot() as acquired:
+                    if acquired:
+                        poll(stop, status)
+                    else:
+                        status(
+                            "Another Exile worker is active. This window is on standby."
+                        )
+            else:
+                status("Waiting for a usable PoB2 engine. Check the configured folder.")
+        except WORKER_ERRORS:
+            status(
+                "Could not start the worker. Check the companion settings and folder permissions."
+            )
+        stop.wait(15)
+
+
+def poll(stop, status):
     queue = None
     while not stop.is_set():
         try:
             engine = configured()
-            if engine_ready(engine) and os.name == "nt":
-                queue = queue or jobs.queue()
-                job = queue.claim()
-                if job:
-                    process(queue, job, engine, stop)
-                    continue
+            if not engine_ready(engine):
+                return
+            queue = queue or jobs.queue()
+            job = queue.claim()
+            if job:
+                status("Calculating a level 85 simulation…")
+                process(queue, job, engine, stop)
+                continue
+            if isinstance(queue, jobs.Remote):
+                status("Connected to the linked simulation queue. Waiting for a brief.")
+            else:
+                status(
+                    "Local queue only. Link this companion to process requests from the website."
+                )
         except WORKER_ERRORS:
-            # The account watcher and sync thread remain independent.
+            status("Queue unavailable. Check the network and account sync. Retrying…")
             stop.wait(30)
         stop.wait(15)
+
+
+def foreground():
+    print(
+        "Starting the simulation worker only. Leave this window open. Ctrl+C stops it."
+    )
+    try:
+        run(threading.Event(), report=print)
+    except KeyboardInterrupt:
+        print("Foreground simulation worker stopped.")
 
 
 def start(stop):
@@ -196,17 +261,22 @@ def enable(engine):
         root = tk.Tk()
         root.withdraw()
         folder = askdirectory(
-            title="Select your trusted PoB2 engine folder containing HeadlessWrapper.lua and lua51.dll"
+            title="Select the trusted PoB2 folder containing Launch.lua and lua51.dll"
         )
         root.destroy()
         if not folder:
             raise SystemExit("Setup cancelled. No changes made.")
         engine = Path(folder)
     engine = engine.resolve()
-    if not engine_ready(engine):
+    if (engine / "first.run").exists():
+        raise SystemExit("Open PoB2 once to finish installation, then rerun setup.")
+    missing = [name for name in REQUIRED if not (engine / name).is_file()]
+    if missing:
         raise SystemExit(
-            "Choose the trusted folder containing HeadlessWrapper.lua, Launch.lua, lua51.dll and changelog.txt."
+            "Check the selected PoB2 folder. Missing " + ", ".join(missing)
         )
+    if not all((engine / name).is_file() for name in HELPERS):
+        print("Using the headless Lua helpers bundled with Exile.")
     if os.getenv("EXILE_POB_ENGINE") and configured() != engine:
         raise SystemExit(
             "EXILE_POB_ENGINE overrides the saved folder. Update that setting first."

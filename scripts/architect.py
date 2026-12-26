@@ -89,10 +89,23 @@ def generate(recipe, folder):
             yield meta, root
 
 
+HEADLESS = ("HeadlessWrapper.lua", "_SimpleGraphic.def.lua")
+BUNDLED = Path(__file__).resolve().parent / "pob2"
+
+
+def headless_sources(engine):
+    """Use a matching pair. The upstream Windows manifest omits both files."""
+    root = engine if all((engine / name).is_file() for name in HEADLESS) else BUNDLED
+    return tuple((root / name).read_bytes() for name in HEADLESS)
+
+
 def calculate(engine, folder, count):
     # Only the local operator selects the engine. The queue regenerates recipes locally.
     if os.name != "nt":
         raise RuntimeError("Local PoB2 calculations require the Windows installation")
+    if (engine / "first.run").is_file():
+        raise RuntimeError("Open PoB2 once to complete installation first.")
+    wrapper, graphics = headless_sources(engine)
     previous = Path.cwd()
     os.chdir(engine)
     try:
@@ -110,34 +123,43 @@ def calculate(engine, folder, count):
                 raise MemoryError()
             try:
                 function("luaL_openlibs", None, ptr)(state)
-                # The directory is passed as data, never as a Lua expression.
-                path = folder.as_posix().encode()
-                function("lua_pushlstring", None, ptr, string, ctypes.c_size_t)(
-                    state, path, len(path)
-                )
-                function("lua_setfield", None, ptr, integer, string)(
-                    state, -10002, b"jobRoot"
-                )
+                # Keep the trusted helpers in memory. No writes to the PoB2 installation.
+                push = function("lua_pushlstring", ptr, ptr, string, ctypes.c_size_t)
+                field = function("lua_setfield", None, ptr, integer, string)
+                for key, data in (
+                    (b"jobRoot", folder.as_posix().encode()),
+                    (b"wrapperSource", wrapper),
+                    (b"graphicsSource", graphics),
+                ):
+                    push(state, data, len(data))
+                    field(state, -10002, key)
                 src = b"""
 arg = {}
 package.path = "./?.lua;./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.cpath = "./?.dll;" .. package.cpath
--- Some LuaJIT builds do not skip PoB's #@ launcher header. Strip only
--- that line in memory on these two trusted engine entry points.
+-- LuaJIT may not skip PoB's #@ header. Only intercept these three names.
 local originalDofile = dofile
 function dofile(name)
-    if name ~= "HeadlessWrapper.lua" and name ~= "Launch.lua" then
+    local source
+    if name == "HeadlessWrapper.lua" then
+        source = wrapperSource
+    elseif name == "_SimpleGraphic.def.lua" then
+        source = graphicsSource
+    elseif name == "Launch.lua" then
+        local f = assert(io.open(name, "rb"))
+        source = f:read("*a")
+        f:close()
+    else
         return originalDofile(name)
     end
-    local f = assert(io.open(name, "rb"))
-    local source = f:read("*a")
-    f:close()
-    if source:sub(1, 2) ~= "#@" then return originalDofile(name) end
-    local pos = assert(source:find("\\n", 1, true))
-    return assert(loadstring(source:sub(pos), "@" .. name))()
+    if source:sub(1, 2) == "#@" then
+        source = source:sub(assert(source:find("\\n", 1, true)) + 1)
+    end
+    return assert(loadstring(source, "@" .. name))()
 end
 dofile("HeadlessWrapper.lua")
 dofile = originalDofile
+wrapperSource, graphicsSource = nil, nil
 assert(build, "PoB could not initialise the local engine")
 for i = 1, %d do
     if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end

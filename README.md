@@ -24,6 +24,8 @@ Optional plan annotations work without changing the original file. In Build guid
 
 ## Start on Windows
 
+If port 7321 is busy, check [the local companion](http://127.0.0.1:7321/). If Exile is running, [enable simulations alongside it](ARCHITECT.md#enable-once-on-windows) without starting a second server. The standard PoB2 installation does not need any extra Lua files.
+
 Use PowerShell in the checkout. Install Node 22.18+ and uv, then run the following once.
 
 ```powershell

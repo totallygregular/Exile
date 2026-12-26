@@ -8,7 +8,18 @@ Open **Architect → Generate**, choose a main skill or leave it on Automatic, a
 
 ### Enable once on Windows
 
-Use the linked PC and a trusted PoB2 installation. Exit the previous companion first. For a foreground server, press Ctrl+C in its window. For the background launcher, use its Stop action. Run these commands individually from the Exile checkout and stop if any fails.
+Use the linked PC and a trusted PoB2 installation. If you already built the app and a companion is running on 7321, leave it running. From the Exile folder run the following commands one at a time.
+
+```powershell
+git pull --ff-only
+uv run --frozen python -m exile enable-simulations --worker
+```
+
+Choose the folder that contains `Launch.lua`, `lua51.dll` and `changelog.txt`. Exile provides the two matching [headless helpers](scripts/pob2/LICENSE.md) in memory when either is missing. Leave the PoB2 installation as it is.
+
+Look for **PoB2 test passed** and **Connected to the linked simulation queue**. The second command checks the engine and processes queued jobs in this window independently of the web server. **Local queue only** means the current profile is unlinked. **Standby** means a worker already holds the profile lock. Only one updated worker can process simulations at a time. Keep the window open until the updated companion takes over on its next startup. Ctrl+C stops the foreground worker. The saved configuration persists.
+
+For a full install or rebuild, exit the previous companion first. For a foreground server, press Ctrl+C in its window. For the background launcher, use its Stop action. Run these commands individually from the Exile checkout and stop if any fails.
 
 ```powershell
 git pull --ff-only
@@ -19,7 +30,7 @@ uv run --frozen python -m exile enable-simulations
 uv run --frozen python -m exile serve
 ```
 
-Use Node 22.18 or later. The folder picker needs the PoB2 engine directory containing `HeadlessWrapper.lua`, `Launch.lua`, `lua51.dll`, `changelog.txt` and the matching dependencies. You can also pass its full path as a quoted argument after `enable-simulations`. Use an engine you trust. This runs its local Lua and native code. Avoid selecting your saved builds directory or the GUI bridge. The setup runs a synthetic Spark test before saving just the folder name in `%LOCALAPPDATA%\Exile\simulation-engine.txt`. If setup fails, check the chosen folder, version and Node installation. An optional `EXILE_POB_ENGINE` environment variable overrides the saved folder.
+Use Node 22.18 or later. The folder picker needs the PoB2 engine directory containing `Launch.lua`, `lua51.dll`, `changelog.txt` and the matching dependencies. You can also pass its full path as a quoted argument after `enable-simulations`. Use an engine you trust. This runs its local Lua and native code. Avoid selecting your saved builds directory or the GUI bridge. The setup runs a synthetic Spark test before saving just the folder name in `%LOCALAPPDATA%\Exile\simulation-engine.txt`. If setup fails, check the chosen folder, version and Node installation. An optional `EXILE_POB_ENGINE` environment variable overrides the saved folder.
 
 Leave the updated companion running or use the usual startup shortcut instead of the foreground server. Do not run both on port 7321. The game and PoB2 window can stay closed. To disable calculations, remove the saved path and any override, then restart the companion. This leaves account sync intact.
 
@@ -69,7 +80,7 @@ To rebuild the catalogue, use a clean checkout of the pinned upstream revision. 
 
 Expand **Generate a new search from this setup** on a selected result. Choose optional supports to test both enabled and disabled. Leave essential supports unchecked. Include other saved trees and equipment sets if available. Download the combinations as a private `.xsearch` file. These builds still need calculation.
 
-On Windows, use a **trusted local copy** of the PoB2 engine containing `HeadlessWrapper.lua`, its dependencies, `lua51.dll` and `changelog.txt`. Only process your own trusted inputs. From the Exile checkout, pass full paths for the search and engine.
+On Windows, use a **trusted local copy** of the PoB2 engine containing `Launch.lua`, `lua51.dll`, `changelog.txt` and its dependencies. Only process your own trusted inputs. From the Exile checkout, pass full paths for the search and engine.
 
 ```powershell
 uv run python scripts/architect.py "PATH_TO_SEARCH.xsearch" --engine "PATH_TO_ENGINE"
