@@ -14,6 +14,8 @@
   },
   "files": [
     "src/main.tsx",
+    "src/generator.test.ts",
+    "src/generation-worker.ts",
     "src/theory.test.ts",
     "tests/theory.spec.ts",
     "src/architect.test.ts",

@@ -1,5 +1,5 @@
-Passive map based on Path of Building Community PoE2 v0.26.0, tree 1_0.
-https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/v0.26.0
+Passive map (tree 1_0) and Architect catalogue from Path of Building Community PoE2.
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/faa9f4320f54276b69c5deafcae220f9be78c65c
 Gem names and identifiers from Path of Building Community PoE2:
 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/faa9f4320f54276b69c5deafcae220f9be78c65c/src/Data/Gems.lua
 Path of Exile 2 game data and artwork belong to Grinding Gear Games.

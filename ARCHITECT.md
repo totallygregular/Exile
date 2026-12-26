@@ -2,6 +2,26 @@
 
 Open **Architect** at [poe.gregular.org](https://poe.gregular.org/) or in the Windows companion. Choose the league and character. The import date matters. Check the equipment and passive changes if you have updated the character since the simulation.
 
+## Generate builds from a brief
+
+Choose **Architect → Generate** with an imported character. No saved PoB setup is required. The generator takes the character's class, ascendancy, level and an estimate of allocated points. It leaves the actual character, stash and currency alone.
+
+1. Pick **Automatic** and try `Movement + poison`, or select **Spark** and require `Rapid Casting`. Use a plus sign or comma between terms. The generator looks for each term across descriptions, equipment and passives. Movement, dash, spell, attack, projectile and melee terms constrain the main skill. Exclude unwanted names or mechanics in the second field. Text matches are leads. Check which effect actually enables an ailment, trigger or conversion.
+2. Choose a priority, available sockets and point limits. **Build a unique gear set** fills supported armour and jewellery slots where possible. **Weapon and one unique** isolates the core interaction. To test a different skill on familiar equipment, use **Add simulations**, choose **Keep PoB armour and jewellery** and select that simulation. Its active armour and jewellery are copied without unique IDs. Weapons, skills, passives, encounter settings, notes and old numbers are discarded.
+3. Choose an encounter or test both normal and pinnacle enemies. Select **Generate builds**. Inspect any draft's support conditions, equipped item text and passive order. Changing the brief clears drafts. A single **PoB XML** export uses the first encounter and contains no calculated statistics.
+4. **Price this draft** shares whole change costs with Compare for this visit. A cap, including zero, excludes drafts with unknown or excessive total cost from both downloads. Blank leaves price unknown. Use zero only for confirmed free changes. Check gem levels, socket upgrades, exact rolls, reservations, refund costs and prices separately. Changing currency clears the cap and switches to separate prices.
+5. **Download batch** saves all exportable drafts as one private `.xsearch`. Run the [updated Windows calculator](#generate-a-search) once for the batch. Bring the resulting `.xarch` back with **Add simulations**. Use **Compare** for the same main and encounter, or **Discovery** across skills. Check actual defences, damage, resource use, requirements and play feel before committing. Save a Build Lab draft only after review.
+
+### What the search covers
+
+The catalogue comes from [PoB2 revision faa9f4320f](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/faa9f4320f54276b69c5deafcae220f9be78c65c). It includes 589 active skill records, 661 support records and 507 unique records alongside 5,459 tree nodes. Counts include variants and reference-only entries. Item-granted skills, manually configured unique variants and non-damaging setups are available for lookup. Automatic generation focuses on level-eligible direct-hit attack and spell gems, fixed unique variants and a single active skill at zero quality. It omits flasks, charms, extra skill groups, alternate weapon sets, jewels, keystones and custom passive choices. Imported equipment is used only if explicitly selected.
+
+A browser worker samples up to 16 promising main skills, tries alternative links, gear and routes, and returns up to 12 distinct drafts. It evaluates PoB skill-type expressions, added types, exclusion rules and support families. Modifier text and flat elemental resistance estimates help choose gear. Connected routes grow from the class and ascendancy starts within separate budgets. These are search heuristics. They cannot establish a best build, prove that a conditional effect is active or guarantee that an item is obtainable.
+
+For generated batches the calculator checks PoB's selected main, active support effects, gem levels, item slots, tree and attribute choices. It skips changed loadouts and nonpositive main-hit results, reports skips by number and stops if nothing remains. It can redistribute existing +5 attribute choices toward shortfalls once and recalculates every adjusted draft. Remaining reported requirement failures are visible in Compare. Main-skill TotalDPS can miss secondary effects and sustained damage over time. Check the detailed PoB breakdown for these.
+
+To rebuild the catalogue, use a clean checkout of the pinned upstream revision. Run `uv run python scripts/catalogue.py PATH_TO_POB2_SRC` from Exile, passing its upstream `src` directory. The importer verifies the combined input digest and parses public data as text. Keep the map and gem lookup on the same revision when updating the data. See the [data notice](public/passive-map-license.txt).
+
 ## Compare a build
 
 1. Choose a skill and encounter. Architect reads simulations attached to Build Lab plans for the same league and character. **Add simulations** also accepts local PoB2 XML, export codes in text files and measured `.xarch` files. Save an enabled main skill with positive TotalDPS in PoB2 first. An account import by itself has no simulated DPS.
@@ -38,7 +58,7 @@ An option can add `buttons`, name additional purchases in `needs`, apply a `set`
 
 ## Architect tools
 
-Choose a character in Architect. **Field tests** and **Patch Detective** work immediately. For measured comparisons, add a PoB2 export with saved DPS or attach it to a Build Lab plan for that character and league. Prices, selections and loaded files last for this visit. Only explicit saves change account history.
+Choose a character in Architect. **Generate**, **Field tests** and **Patch Detective** work immediately. For measured comparisons, add a PoB2 export with saved DPS or attach it to a Build Lab plan for that character and league. Prices, selections and loaded files last for this visit. Only explicit saves change account history.
 
 ### Discovery
 

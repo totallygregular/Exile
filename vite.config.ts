@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
             "**/*.{html,css,js,png,webp,svg,woff2}",
             "passives-*.json",
             "stash-index.json",
+            "architect-*.json",
           ],
           navigateFallbackDenylist: [/^\/api\//],
         },

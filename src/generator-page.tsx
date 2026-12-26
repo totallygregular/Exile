@@ -1,0 +1,671 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowDownToLine,
+  BookOpen,
+  DraftingCompass,
+  FlaskConical,
+  Sparkles,
+} from "lucide-react";
+import { priceKey, type Edits, type Filters, type Trial } from "./architect";
+import { loadout } from "./changes";
+import { character, download, orbs, type Snap } from "./domain";
+import { Panel } from "./ui";
+import { useAtlas } from "./passive-map";
+import { plain, type Atlas } from "./tree-model";
+import {
+  buildXml,
+  encounters,
+  generationJob,
+  isSupport,
+  mainSkills,
+  priceOf,
+  wearable,
+  type Brief,
+  type Candidate,
+  type Catalogue,
+  type Enemy,
+} from "./generator";
+
+type Props = {
+  snap: Snap;
+  trials: Trial[];
+  prices: Edits;
+  price: (next: Edits) => void;
+  unit: string;
+  budget: string;
+  patch: (d: Partial<Filters>) => void;
+};
+let cached: Catalogue | undefined;
+export function Generator(props: Props) {
+  const atlas = useAtlas(true);
+  const [data, set] = useState<Catalogue | null | undefined>(cached);
+  useEffect(() => {
+    if (cached) return;
+    const controller = new AbortController();
+    fetch("/architect-1_0.json", { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((v: Catalogue) => {
+        if (
+          !v.revision ||
+          !v.gems.length ||
+          !v.uniques.length ||
+          !v.classes ||
+          !v.choices
+        )
+          throw Error();
+        set((cached = v));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) set(null);
+      });
+    return () => controller.abort();
+  }, []);
+  if (!atlas || !data)
+    return (
+      <div className="tc-card" role="status">
+        {atlas === null || data === null
+          ? "Could not load the PoB2 catalogue. Reopen Generate to retry."
+          : "Reading the PoB2 catalogue…"}
+      </div>
+    );
+  return <Studio {...props} atlas={atlas} data={data} />;
+}
+
+function Studio({
+  snap,
+  trials,
+  prices,
+  price,
+  unit,
+  budget,
+  patch,
+  atlas,
+  data,
+}: Props & { atlas: Atlas; data: Catalogue }) {
+  const c = character(snap),
+    base = snap.data.base,
+    asc = snap.data.ascendancy === "None" ? "" : snap.data.ascendancy || "";
+  const starts = useMemo(() => {
+    const imported = new Set(c.passives.hashes);
+    const taken = atlas.nodes.filter(
+      (n) =>
+        imported.has(n.id) &&
+        !["start", "ascendancy", "motif"].includes(n.kind),
+    );
+    return {
+      points: Math.min(
+        c.level + 23,
+        Math.max(c.level - 1, taken.filter((n) => !n.asc).length),
+      ),
+      ascPoints: Math.min(8, taken.filter((n) => n.asc === asc).length),
+    };
+  }, [atlas, c, asc]);
+  const [b, set] = useState<Brief>({
+    base,
+    asc,
+    level: c.level,
+    ...starts,
+    links: 4,
+    main: "",
+    include: "",
+    exclude: "",
+    focus: "Balanced",
+    loadout: "Kit",
+    carry: [],
+  });
+  const [seed, pick] = useState("");
+  const [target, encounter] = useState<Enemy | "Both">("Both");
+  const [results, show] = useState<Candidate[]>();
+  const [error, fail] = useState("");
+  const [busy, wait] = useState(false);
+  const [active, select] = useState(0);
+  const [query, lookup] = useState("");
+  const mains = useMemo(() => mainSkills(data, b.level), [data, b.level]);
+  const supportCount = data.gems.filter(isSupport).length;
+  const enemies: Enemy[] = target === "Both" ? ["None", "Pinnacle"] : [target];
+  const priceFor = (v: Candidate) => priceOf(v, prices, unit, budget);
+  const eligible = results?.filter((r) => priceFor(r).eligible) ?? [];
+  const selected = results?.[active];
+  const baseline = trials.find((t) => t.id === seed);
+  function edit(d: Partial<Brief>) {
+    set({ ...b, ...d });
+    show(undefined);
+    select(0);
+    fail("");
+  }
+  const worker = useRef<Worker | null>(null);
+  useEffect(() => () => worker.current?.terminate(), []);
+  function run() {
+    fail("");
+    wait(true);
+    select(0);
+    show(undefined);
+    function finish() {
+      worker.current?.terminate();
+      worker.current = null;
+      wait(false);
+    }
+    try {
+      const carry =
+        b.loadout === "Reuse" && baseline
+          ? loadout(baseline).gear.filter((p) => wearable.includes(p.slot))
+          : [];
+      if (b.loadout === "Reuse" && !carry.length)
+        throw Error("Choose a PoB export with worn armour or jewellery.");
+      const brief = { ...b, carry };
+      set(brief);
+      const job = new Worker(
+        new URL("./generation-worker.ts", import.meta.url),
+        { type: "module" },
+      );
+      worker.current = job;
+      job.onmessage = ({
+        data: result,
+      }: {
+        data: { candidates?: Candidate[]; error?: string };
+      }) => {
+        if (result.error) fail(result.error);
+        else show(result.candidates);
+        finish();
+      };
+      job.onerror = () => {
+        fail("The generator could not load. Refresh Exile and try again.");
+        finish();
+      };
+      job.postMessage({ catalogue: data, atlas, brief });
+    } catch (e) {
+      fail((e as Error).message);
+      finish();
+    }
+  }
+  function save(one?: Candidate) {
+    try {
+      fail("");
+      if (one)
+        download(
+          "Architect-" + (active + 1) + ".xml",
+          buildXml(data, b, one, enemies[0]),
+        );
+      else
+        download(
+          "Architect.xsearch",
+          generationJob(data, b, eligible, enemies),
+        );
+    } catch (e) {
+      fail((e as Error).message);
+    }
+  }
+  const library = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const hits = [
+      ...data.gems.map((g) => ({
+        name: g.name,
+        kind: g.kind,
+        text: g.description,
+        main: mains.includes(g as (typeof mains)[number]) ? g.variant : "",
+      })),
+      ...data.uniques.map((g) => ({
+        name: g.name,
+        kind: g.base,
+        text: g.mods,
+        main: "",
+      })),
+      ...atlas.nodes
+        .filter((n) => n.kind === "notable" || n.kind === "keystone")
+        .map((n) => ({
+          name: plain(n.name),
+          kind: n.asc || n.kind,
+          text: plain((n.stats ?? []).join(" · ")),
+          main: "",
+        })),
+    ];
+    return hits
+      .filter((r) => r.name.toLowerCase().includes(q))
+      .sort((a, d) => a.name.length - d.name.length)
+      .slice(0, 10);
+  }, [data, query, atlas, mains]);
+  return (
+    <div className="arch-work gen">
+      <div className="stack">
+        <Panel title="Build generator" icon={DraftingCompass}>
+          <div className="arch-inset stack">
+            <div>
+              <strong>
+                {asc || base} · Level {b.level}
+              </strong>
+              <p>
+                Start with a skill or let Architect pick one. Each draft gets
+                new links, gear and a connected tree.
+              </p>
+            </div>
+            <fieldset disabled={busy} className="stack">
+              <label>
+                Main skill
+                <select
+                  value={b.main}
+                  onChange={(e) => edit({ main: e.target.value })}
+                >
+                  <option value="">
+                    Automatic · {mains.length} possible skills
+                  </option>
+                  {mains.map((m) => (
+                    <option value={m.variant} key={m.effect}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Required mechanics or names
+                <input
+                  placeholder="Movement + poison"
+                  maxLength={180}
+                  value={b.include}
+                  onChange={(e) => edit({ include: e.target.value })}
+                />
+              </label>
+              <div className="arch-tags">
+                {[
+                  "Movement + poison",
+                  "Projectile + chain",
+                  "Lightning + cold",
+                ].map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => edit({ include: t, main: "" })}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Exclude
+                <input
+                  placeholder="Separate terms with +"
+                  maxLength={180}
+                  value={b.exclude}
+                  onChange={(e) => edit({ exclude: e.target.value })}
+                />
+              </label>
+              <div className="arch-pair">
+                <label>
+                  Priority
+                  <select
+                    value={b.focus}
+                    onChange={(e) =>
+                      edit({ focus: e.target.value as Brief["focus"] })
+                    }
+                  >
+                    {["Balanced", "Damage", "Speed", "Defence"].map((f) => (
+                      <option key={f}>{f}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Support sockets
+                  <select
+                    value={b.links}
+                    onChange={(e) => edit({ links: Number(e.target.value) })}
+                  >
+                    {[0, 1, 2, 3, 4, 5].map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <label>
+                Equipment
+                <select
+                  value={b.loadout}
+                  onChange={(e) =>
+                    edit({ loadout: e.target.value as Brief["loadout"] })
+                  }
+                >
+                  <option value="Kit">Build a unique gear set</option>
+                  <option value="Core">Weapon and one unique</option>
+                  <option value="Reuse" disabled={!trials.length}>
+                    Keep PoB armour and jewellery
+                  </option>
+                </select>
+              </label>
+              {b.loadout === "Reuse" && (
+                <label>
+                  Gear source
+                  <select
+                    value={seed}
+                    onChange={(e) => {
+                      pick(e.target.value);
+                      edit({});
+                    }}
+                  >
+                    <option value="">Choose a simulation</option>
+                    {trials.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} · {t.main}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <div className="arch-pair">
+                <label>
+                  Passives
+                  <input
+                    type="number"
+                    min={0}
+                    max={b.level + 23}
+                    value={b.points}
+                    onChange={(e) => edit({ points: Number(e.target.value) })}
+                  />
+                </label>
+                <label>
+                  Ascendancy points
+                  <input
+                    disabled={!asc}
+                    type="number"
+                    min={0}
+                    max={8}
+                    value={b.ascPoints}
+                    onChange={(e) =>
+                      edit({ ascPoints: Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+              <small>
+                Check your quest points and sockets. The search uses one main
+                skill and no weapon swaps.
+              </small>
+              <label>
+                Encounter
+                <select
+                  value={target}
+                  onChange={(e) => encounter(e.target.value as Enemy | "Both")}
+                >
+                  <option value="Both">Normal + pinnacle boss</option>
+                  {Object.entries(encounters).map(([id, text]) => (
+                    <option key={id} value={id}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="arch-pair">
+                <label>
+                  Spend limit
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="No cap"
+                    value={budget}
+                    onChange={(e) => patch({ budget: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Currency
+                  <select
+                    value={unit}
+                    onChange={(e) =>
+                      patch({ unit: e.target.value, budget: "" })
+                    }
+                  >
+                    {orbs.map((o) => (
+                      <option key={o}>{o}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <small>
+                Shared with Compare. A cap blocks unpriced drafts from export.
+              </small>
+              <button className="primary" onClick={run}>
+                <Sparkles />
+                {busy ? "Generating…" : "Generate builds"}
+              </button>
+            </fieldset>
+            {error && <div role="alert">{error}</div>}
+          </div>
+        </Panel>
+      </div>
+      <div className="stack">
+        <Panel
+          icon={FlaskConical}
+          title="Candidate builds"
+          extra={<small>{results?.length ?? 0} drafts</small>}
+        >
+          <div className="arch-inset stack">
+            {!selected ? (
+              <div role="status" className="stack">
+                {busy ? (
+                  "Testing links and routing passives…"
+                ) : results ? (
+                  "No match in the sampled combinations. Remove a requirement, increase the point budget or try another skill."
+                ) : (
+                  <>
+                    <h3>What should we try?</h3>
+                    <p>
+                      Pick a brief and select Generate builds. Architect tries
+                      up to 12 drafts, varying the main skill, supports, weapon
+                      and route. Pick a main skill to concentrate the search on
+                      its alternatives.
+                    </p>
+                    <small>
+                      Matches use skill descriptions and modifiers. PoB2
+                      measures the results. Conditional effects still need
+                      testing in game.
+                    </small>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="tc-line">
+                  <div>
+                    <strong>
+                      {eligible.length} of {results!.length} exportable
+                    </strong>
+                    <br />
+                    <small>
+                      Unmeasured · {eligible.length * enemies.length} encounter
+                      trials
+                    </small>
+                  </div>
+                  <button
+                    className="primary"
+                    disabled={!eligible.length}
+                    onClick={() => save()}
+                  >
+                    <ArrowDownToLine />
+                    Download batch
+                  </button>
+                </div>
+                <div className="gen-list">
+                  {results!.map((v, i) => {
+                    const check = priceFor(v);
+                    return (
+                      <button
+                        key={v.name}
+                        aria-pressed={active === i}
+                        onClick={() => select(i)}
+                      >
+                        <span>{v.name}</span>
+                        <small>
+                          {check.total === null
+                            ? "Unpriced"
+                            : check.total + " " + unit}
+                          {!check.eligible ? " · blocked" : ""}
+                        </small>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="tc-card">
+                  <div className="tc-line">
+                    <strong>
+                      {selected.main.name} · Gem level {selected.gemLevel}
+                    </strong>
+                    <button
+                      className="outline"
+                      disabled={!priceFor(selected).eligible}
+                      onClick={() => save(selected)}
+                    >
+                      <ArrowDownToLine />
+                      PoB XML
+                    </button>
+                  </div>
+                  <div>{selected.main.description}</div>
+                  {!!selected.matches.length && (
+                    <small>Matched {selected.matches.join(" / ")}</small>
+                  )}
+                  <div className="arch-tags">
+                    {selected.supports.map((s) => (
+                      <span key={s.effect}>{s.name}</span>
+                    ))}
+                  </div>
+                  <details>
+                    <summary>Support effects and conditions</summary>
+                    {selected.supports.map((s) => (
+                      <p key={s.effect}>
+                        <b>{s.name}</b> · {s.description}
+                      </p>
+                    ))}
+                  </details>
+                  <details>
+                    <summary>
+                      {selected.gear.length} items · {selected.gear[0]?.name}
+                    </summary>
+                    {selected.gear.map((g) => (
+                      <details key={g.slot}>
+                        <summary>
+                          {g.slot} · {g.name}
+                        </summary>
+                        <pre>{g.raw}</pre>
+                      </details>
+                    ))}
+                  </details>
+                  <details>
+                    <summary>
+                      {selected.route.spent} passives · {selected.route.ascend}{" "}
+                      ascendancy points
+                    </summary>
+                    <p>
+                      {selected.route.notables.join(" · ") ||
+                        "Travel nodes only"}
+                    </p>
+                    <small>Allocation order</small>
+                    <p>{selected.route.ids.join(" → ")}</p>
+                  </details>
+                  <details key={selected.name} open={budget !== ""}>
+                    <summary>Price this draft · {unit}</summary>
+                    <p>
+                      Enter whole change costs. Use zero for a confirmed free
+                      change. Prices follow matching names across drafts. Verify
+                      rolls and gem levels.
+                    </p>
+                    {selected.needs.map((name) => {
+                      const key = priceKey(unit, name);
+                      return (
+                        <label key={key} className="gen-quote">
+                          {name}
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            placeholder="Unknown"
+                            value={prices[key] ?? ""}
+                            onChange={(e) =>
+                              price({ ...prices, [key]: e.target.value })
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </details>
+                </div>
+                <small>
+                  XML contains the first encounter. The batch includes all
+                  exportable drafts and selected encounters. PoB2 checks the
+                  links and may reassign attribute nodes to meet requirements.
+                </small>
+                <details open>
+                  <summary>Calculate the batch on Windows</summary>
+                  <p>
+                    Use the updated Exile checkout and a trusted local PoB2
+                    engine. Adjust both paths, then run this once from the Exile
+                    folder.
+                  </p>
+                  <code>
+                    uv run python scripts/architect.py
+                    "$HOME\Downloads\Architect.xsearch" --engine
+                    "PATH_TO_ENGINE"
+                  </code>
+                  <p>
+                    Choose Add simulations above, open the new .xarch file and
+                    switch to Compare. Review actual damage, defences and
+                    remaining requirements there.
+                  </p>
+                </details>
+              </>
+            )}
+          </div>
+        </Panel>
+        <Panel icon={BookOpen} title="PoB2 catalogue">
+          <div className="arch-inset stack">
+            <div className="gen-counts">
+              {[
+                [data.gems.length - supportCount, "Skills"],
+                [supportCount, "Supports"],
+                [data.uniques.length, "Uniques"],
+                [atlas.nodes.length, "Tree nodes"],
+              ].map(([n, t]) => (
+                <div key={t}>
+                  <strong>{Number(n).toLocaleString("en-US")}</strong>
+                  <small>{t}</small>
+                </div>
+              ))}
+            </div>
+            <label>
+              Look up a skill, support, unique or notable
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => lookup(e.target.value)}
+                placeholder="Search by name"
+              />
+            </label>
+            {query.trim() && !library.length && (
+              <small>No matching names.</small>
+            )}
+            {library.map((r, i) => (
+              <details key={i}>
+                <summary>
+                  {r.name} · {r.kind}
+                </summary>
+                <pre>{r.text}</pre>
+                {r.main && (
+                  <button
+                    className="outline"
+                    disabled={busy}
+                    onClick={() => edit({ main: r.main })}
+                  >
+                    Set main skill
+                  </button>
+                )}
+              </details>
+            ))}
+            <small>
+              Tree 1.0 · PoB2 {data.revision.slice(0, 10)}. Includes item skills
+              and manual variants for reference. Automatic searches use
+              direct-hit attack and spell gems, compatible supports and fixed
+              unique variants. No live prices or account changes.
+            </small>
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}

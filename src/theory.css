@@ -1,6 +1,6 @@
 .tc-tabs {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   border-block: 1px solid var(--rule);
   background: #1819199e;
 }
@@ -109,7 +109,7 @@
 .tc .sectionHead {
   flex-wrap: wrap;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1260px) {
   .tc-tabs {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -123,9 +123,7 @@
     justify-content: start;
     font-size: 0.93rem;
   }
-  .tc-tabs button:last-child {
-    grid-column: 1/-1;
-  }
+
   .tc-purchase {
     grid-template-columns: 1fr minmax(0, 130px);
     gap: 7px;
@@ -136,5 +134,57 @@
   .tc-card,
   .tc .arch-inset {
     padding: 13px;
+  }
+}
+.gen fieldset {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  border: none;
+}
+.gen-list,
+.gen-counts {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+}
+.gen-list button {
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #0d101378;
+}
+.gen-list button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: #f4ce8e;
+  background: #bea56a14;
+}
+.gen-counts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.gen-counts strong {
+  display: block;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.gen-quote {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 34%);
+  align-items: center;
+  margin-top: 6px;
+}
+.gen .tc-card details > details {
+  margin-top: 7px;
+}
+.gen details pre {
+  font-size: 0.93rem;
+}
+@media (max-width: 520px) {
+  .gen-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -89,7 +89,7 @@ const source = { ...snap.data, passives: snap.data.raw.character.passives };
 test("shipped tree has unique nodes, finite positions and intact links", () => {
   const ids = new Set(atlas.nodes.map((n) => n.id));
   expect(atlas.version).toBe("1_0");
-  expect(ids.size).toBe(5422);
+  expect(ids.size).toBe(5459);
   expect(
     atlas.nodes.every((n) => Number.isFinite(n.x) && Number.isFinite(n.y)),
   ).toBe(true);
