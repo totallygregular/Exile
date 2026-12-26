@@ -6,6 +6,8 @@ A personal Path of Exile 2 PWA with a Windows companion, a local MCP server and 
 
 Use [Exile Architect](ARCHITECT.md) to generate and compare PoB2 experiments for an imported character. Open **Architect** in the app or **Compare in Architect** in Build Lab.
 
+Start in [Generate](ARCHITECT.md#generate-builds-from-a-brief) to design fresh links, unique equipment and connected passive routes without an existing PoB export. Download a private batch, calculate it with the updated local Windows script and compare the measured results.
+
 Open [Architect tools](ARCHITECT.md#architect-tools) to search saved alternatives, price single-slot swaps, plan refunds, record field tests, learn playstyle preferences or check pasted patch notes. Update and restart the Windows companion before editing journals from multiple clients. New journal entries can contain field runs that older versions do not understand.
 
 Use **Campaign** to track the six-act PoE2 1.0 route. Select a character and pick an act. Each act expands independently. The numbered shortcuts focus one act. The search covers areas, objectives and rewards. Use **Permanent only** for a reward sweep and **Hide done** while playing. The story catch-up button leaves gold and optional steps unchecked. Optional steps never block completion.
@@ -85,7 +87,7 @@ An active guide with numbered tree IDs adds a dashed green route. Select the nex
 
 Clicks sync in the private character journal against one snapshot. They leave game data, import history, build files and calculations untouched. The next snapshot supersedes them. A newer identical download also resets synced marks without duplicating the snapshot. Retrying sync on the same file preserves progress. Rebuild the app and restart the Windows companion after updating its Python code.
 
-The version 1.0 map uses original symbols and positions, connections and labels from [Path of Building Community PoE2 v0.26.0](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases/tag/v0.26.0). See the [notice](public/passive-map-license.txt). Unmatched IDs stay in the list. Imports without a compatible map open the list automatically. To regenerate the public map, run `uv run python scripts/passive_map.py`. It verifies the pinned source digest and reads no account files. The app caches the public map with the shell.
+The version 1.0 map uses original symbols and positions, connections and labels from [Path of Building Community PoE2](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/tree/faa9f4320f54276b69c5deafcae220f9be78c65c). See the [notice](public/passive-map-license.txt). Unmatched IDs stay in the list. Imports without a compatible map open the list automatically. To regenerate the public map, run `uv run python scripts/passive_map.py`. It verifies the pinned source digest and reads no account files. The app caches the public map with the shell.
 
 ## Build inspector
 

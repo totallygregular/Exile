@@ -24,3 +24,4 @@ playwright-report/
 .local/
 *.log
 .ruff_cache/
+!public/architect-1_0.json

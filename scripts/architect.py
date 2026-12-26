@@ -118,12 +118,27 @@ def calculate(engine, folder, count):
                 function("lua_setfield", None, ptr, integer, string)(
                     state, -10002, b"jobRoot"
                 )
-                src = (
-                    b"""
+                src = b"""
 arg = {}
 package.path = "./?.lua;./lua/?.lua;./lua/?/init.lua;" .. package.path
 package.cpath = "./?.dll;" .. package.cpath
+-- Some LuaJIT builds do not skip PoB's #@ launcher header. Strip only
+-- that line in memory on these two trusted engine entry points.
+local originalDofile = dofile
+function dofile(name)
+    if name ~= "HeadlessWrapper.lua" and name ~= "Launch.lua" then
+        return originalDofile(name)
+    end
+    local f = assert(io.open(name, "rb"))
+    local source = f:read("*a")
+    f:close()
+    if source:sub(1, 2) ~= "#@" then return originalDofile(name) end
+    local pos = assert(source:find("\\n", 1, true))
+    return assert(loadstring(source:sub(pos), "@" .. name))()
+end
 dofile("HeadlessWrapper.lua")
+dofile = originalDofile
+assert(build, "PoB could not initialise the local engine")
 for i = 1, %d do
     if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
     local file = jobRoot .. "/" .. i
@@ -136,10 +151,16 @@ for i = 1, %d do
     local out = assert(io.open(file .. ".out", "wb"))
     out:write(build:SaveDB("string"))
     out:close()
+    if %s then
+        local main = build.calcsTab.mainEnv.player.mainSkill
+        local effects = assert(io.open(file .. ".effects", "wb"))
+        for _, effect in ipairs(main.effectList) do
+            effects:write(effect.grantedEffect.id, "\\n")
+        end
+        effects:close()
+    end
 end
-"""
-                    % count
-                )
+""" % (count, b"true" if (folder / "generated").exists() else b"false")
                 if function("luaL_loadstring", integer, ptr, string)(
                     state, src
                 ) or function("lua_pcall", integer, ptr, integer, integer, integer)(
@@ -155,42 +176,163 @@ end
         os.chdir(previous)
 
 
+def validate_generated(root, observed, effects):
+    """Reject PoB fallbacks, disabled links, removed gear or a repaired tree."""
+    expected = [g.get("skillId") for g in root.findall("Skills/SkillSet/Skill/Gem")]
+    if (
+        not expected
+        or not effects
+        or effects[0] != expected[0]
+        or not set(expected) <= set(effects)
+    ):
+        raise ValueError("inactive main skill or support")
+    before = one(root, "Tree/Spec")
+    after = one(observed, "Tree/Spec")
+    if before.get("treeVersion") != after.get("treeVersion") or set(
+        before.get("nodes", "").split(",")
+    ) != set(after.get("nodes", "").split(",")):
+        raise ValueError("passive tree changed")
+
+    def attributes(spec, key):
+        attr = spec.find("Overrides/AttributeOverride")
+        return (
+            set(filter(None, attr.get(key, "").split(",")))
+            if attr is not None
+            else set()
+        )
+
+    for key in ("strNodes", "dexNodes", "intNodes"):
+        if attributes(before, key) != attributes(after, key):
+            raise ValueError("attribute choices changed")
+    slots = {
+        s.get("name"): s.get("itemId") for s in observed.findall("Items/ItemSet/Slot")
+    }
+    for slot in root.findall("Items/ItemSet/Slot"):
+        if slots.get(slot.get("name")) != slot.get("itemId"):
+            raise ValueError("lost equipment")
+    gems = one(observed, "Skills/SkillSet").find("Skill")
+
+    def identity(group):
+        return [
+            (g.get("skillId"), g.get("level"), g.get("enabled") != "false")
+            for g in group.findall("Gem")
+        ]
+
+    if (
+        gems is None
+        or gems.get("enabled") == "false"
+        or identity(gems) != identity(one(root, "Skills/SkillSet/Skill"))
+    ):
+        raise ValueError("gem group changed")
+
+
+def rebalance(root, stats):
+    """Reassign existing +5 attribute choices only. Re-measure every change."""
+    node = root.find("Tree/Spec/Overrides/AttributeOverride")
+    if node is None:
+        return False
+    attrs = ["Str", "Dex", "Int"]
+    values = {
+        s.get("stat"): float(s.get("value"))
+        for s in stats
+        if s.get("stat") in attrs + ["Req" + a for a in attrs]
+    }
+    if not all(a in values for a in attrs) or not all(
+        map(math.isfinite, values.values())
+    ):
+        return False
+    pools = {
+        a: list(filter(None, node.get(a.lower() + "Nodes", "").split(",")))
+        for a in attrs
+    }
+    spare = {a: values[a] - values.get("Req" + a, 0) for a in attrs}
+    moved = False
+    for target in sorted(attrs, key=spare.get):
+        while spare[target] < 0:
+            donors = [a for a in attrs if spare[a] >= 5 and pools[a]]
+            if not donors:
+                break
+            donor = max(donors, key=spare.get)
+            pools[target].append(pools[donor].pop())
+            spare[target] += 5
+            spare[donor] -= 5
+            moved = True
+    if moved:
+        for a in attrs:
+            node.set(a.lower() + "Nodes", ",".join(pools[a]))
+    return moved
+
+
+def measure(engine, folder, inputs, generated):
+    if generated:
+        (folder / "generated").touch()
+    for i, (_, root) in enumerate(inputs, 1):
+        ET.ElementTree(root).write(
+            folder / f"{i}.xml", encoding="utf-8", xml_declaration=True
+        )
+    calculate(engine, folder, len(inputs))
+    for i, (row, root) in enumerate(inputs, 1):
+        calculated = read_xml(folder / f"{i}.out")
+        original = one(root, "Build")
+        observed = one(calculated, "Build")
+        for key in ("level", "className", "ascendClassName", "mainSocketGroup"):
+            if original.get(key) != observed.get(key):
+                raise ValueError(f"PoB changed {key} in variant {i}")
+        stats = calculated.findall("Build/PlayerStat")
+        dps = next(
+            (float(s.get("value", "0")) for s in stats if s.get("stat") == "TotalDPS"),
+            0,
+        )
+        if not math.isfinite(dps) or dps <= 0:
+            if generated:
+                print(f"Skipped variant {i}. No positive main skill DPS.")
+                continue
+            raise ValueError(
+                f"PoB did not return positive main skill DPS for variant {i}"
+            )
+        if generated:
+            effects = (folder / f"{i}.effects").read_text(encoding="utf8").splitlines()
+            try:
+                validate_generated(root, calculated, effects)
+            except ValueError as reason:
+                print(f"Skipped variant {i}. {reason}")
+                continue
+        yield row, root, stats
+
+
 def package(recipe, engine, folder, destination):
     version = (engine / "changelog.txt").read_text(encoding="utf-8-sig").splitlines()[0]
+    generated = (
+        recipe.get("format") == "exile-search/1"
+        and recipe.get("generatedBy") == "architect/1"
+    )
+    inputs = list(generate(recipe, folder))
     rows = []
-    with tempfile.TemporaryDirectory(prefix="exile-", dir=destination.parent) as tmp:
-        tmp = Path(tmp)
-        for i, (meta, root) in enumerate(generate(recipe, folder), 1):
-            ET.ElementTree(root).write(
-                tmp / f"{i}.xml", encoding="utf-8", xml_declaration=True
+    for attempt in range(2):
+        retry = []
+        if not inputs:
+            break
+        with tempfile.TemporaryDirectory(
+            prefix="exile-", dir=destination.parent
+        ) as tmp:
+            for row, root, stats in measure(engine, Path(tmp), inputs, generated):
+                if generated and attempt == 0 and rebalance(root, stats):
+                    retry.append((row, root))
+                    continue
+                one(root, "Build").extend(stats)
+                row["xml"] = ET.tostring(root, encoding="unicode")
+                if len(row["xml"]) > 1_500_000:
+                    raise ValueError("Variant exceeds the XML size limit")
+                rows.append(row)
+        if retry:
+            print(
+                f"Recalculating {len(retry)} variants after reallocating attribute nodes."
             )
-            rows.append(meta)
-        calculate(engine, tmp, len(rows))
-        for i, row in enumerate(rows, 1):
-            root = read_xml(tmp / f"{i}.xml")
-            calculated = read_xml(tmp / f"{i}.out")
-            stats = calculated.findall("Build/PlayerStat")
-            dps = next(
-                (
-                    float(s.get("value", "0"))
-                    for s in stats
-                    if s.get("stat") == "TotalDPS"
-                ),
-                0,
-            )
-            if not math.isfinite(dps) or dps <= 0:
-                raise ValueError(
-                    f"PoB did not return positive main skill DPS for variant {i}"
-                )
-            original = one(root, "Build")
-            observed = one(calculated, "Build")
-            for key in ("level", "className", "ascendClassName", "mainSocketGroup"):
-                if original.get(key) != observed.get(key):
-                    raise ValueError(f"PoB changed {key} in variant {i}")
-            original.extend(stats)
-            row["xml"] = ET.tostring(root, encoding="unicode")
-            if len(row["xml"]) > 1_500_000:
-                raise ValueError(f"Variant {i} exceeds the XML size limit")
+        inputs = retry
+    if not rows:
+        raise ValueError(
+            "No measurable variants remained. Check the skill, gear and PoB2 version."
+        )
     raw = json.dumps(
         {"engine": version, "assumptions": recipe["assumptions"], "rows": rows},
         separators=(",", ":"),

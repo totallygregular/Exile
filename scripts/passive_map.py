@@ -11,10 +11,10 @@ import re
 from pathlib import Path
 from urllib.request import urlopen
 
-REVISION = "3d6df1a6600976d50131baa5698e606f31e51db5"  # v0.26.0
+REVISION = "faa9f4320f54276b69c5deafcae220f9be78c65c"
 VERSION = "1_0"
 SOURCE = f"https://raw.githubusercontent.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/{REVISION}/src/TreeData/{VERSION}/tree.lua"
-DIGEST = "95be1a7d40147d3c8fab7ebed05458d4340882ba8b81c246952d1b03e603b135"
+DIGEST = "c03a9d305b8113aec2664d7072e75185a91288abf1f72e0dadb0c561f1f9066e"
 
 
 def block(text, key, tabs=1):
@@ -130,7 +130,7 @@ def generate(raw):
         and nodes[edge[0]].get("asc") == nodes[edge[1]].get("asc")
     ]
     if (
-        len(nodes) != 5422
+        len(nodes) != 5459
         or len(edges) < 4500
         or not all(n["name"] for n in nodes.values() if n["kind"] != "motif")
     ):

@@ -59,10 +59,12 @@ import { DnaPanel, FieldTests } from "./field-page";
 import { Discovery, PatchDetective } from "./discovery-page";
 import { UpgradeFinder, Respec } from "./change-page";
 import { cleanBuild } from "./changes";
+import { Generator } from "./generator-page";
 import "./theory.css";
 
 const tools = [
   ["Compare", ChartScatter],
+  ["Generate", Sparkles],
   ["Discovery", Compass],
   ["Upgrade Finder", Swords],
   ["Respec Planner", Route],
@@ -414,6 +416,10 @@ function Workbench({
           Files stay in this view until you leave. To reuse a search, attach it
           to a Build Lab plan for this character and league.
         </p>
+        <button className="primary" onClick={() => open("Generate")}>
+          <Sparkles />
+          Generate from the catalogue
+        </button>
         <button className="outline" onClick={() => go("Build Lab")}>
           <BookOpen /> Open Build Lab
         </button>
@@ -811,6 +817,17 @@ function Workbench({
                 </button>
               </div>
             )}
+          {tab === "Generate" && (
+            <Generator
+              snap={snap}
+              trials={all}
+              unit={unit}
+              budget={budget}
+              patch={patch}
+              prices={prices}
+              price={price}
+            />
+          )}
           {tab === "Discovery" && (
             <Discovery
               rows={explore}

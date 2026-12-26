@@ -36,13 +36,11 @@ async function start(page: Page, withFiles = true) {
           ),
         ),
       ).toString("base64");
-    await page
-      .getByLabel("Load PoB files")
-      .setInputFiles({
-        name: "demo.xarch",
-        mimeType: "text/plain",
-        buffer: Buffer.from(raw),
-      });
+    await page.getByLabel("Load PoB files").setInputFiles({
+      name: "demo.xarch",
+      mimeType: "text/plain",
+      buffer: Buffer.from(raw),
+    });
     await expect(page.locator(".arch-count")).toHaveText("3 of 3 fit");
   }
 }
@@ -180,4 +178,60 @@ test("patch evidence from character and plan, mobile width and character isolati
     .selectOption("test-Kaelthorn");
   await expect(page.locator(".arch-count")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("generator starts without a simulation, exports only priced drafts under a cap and fits mobile", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  page.on("request", (req) => {
+    if (req.method() === "POST") writes.push(req.url());
+  });
+  await start(page, false);
+  await tab(page, "Generate");
+  await page
+    .getByRole("combobox", { name: "Main skill", exact: true })
+    .selectOption("Spark");
+  await page
+    .getByRole("combobox", { name: "Equipment", exact: true })
+    .selectOption("Core");
+  await page.getByLabel("Required mechanics or names").fill("Rapid Casting");
+  await page.getByLabel("Spend limit").fill("12");
+  await page
+    .getByRole("button", { name: "Generate builds", exact: true })
+    .click();
+  const batch = page.getByRole("button", { name: "Download batch" });
+  await expect(batch).toBeDisabled();
+  const costs = page.locator(".gen-quote input");
+  await expect(costs).toHaveCount(7);
+  for (const field of await costs.all()) await field.fill("0");
+  await costs.first().fill("13");
+  await expect(batch).toBeDisabled();
+  await costs.first().fill("12");
+  const trials = await job(page, "Download batch");
+  expect(trials.length).toBeGreaterThanOrEqual(2);
+  expect(trials[0].xml).toContain('skillId="SparkPlayer"');
+  expect(trials[0].xml).toContain('nameSpec="Rapid Casting');
+  expect(trials[0].xml).not.toMatch(/Vaelith|test-Vaelith/);
+  expect(trials[1].xml).toContain('name="enemyIsBoss" string="Pinnacle"');
+  await page
+    .getByRole("combobox", { name: "Currency", exact: true })
+    .selectOption("Exalted Orb");
+  await page.getByLabel("Spend limit").fill("12");
+  await expect(batch).toBeDisabled();
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.getByRole("searchbox").fill("Tear Through Reality");
+  await expect(
+    page.getByText("Tear Through Reality · Attack", { exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Exclude", { exact: true }).fill("Spark");
+  await expect(batch).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Generate builds", exact: true })
+    .click();
+  await expect(page.getByText(/No match in the sampled/)).toBeVisible();
+  expect(writes).toEqual([]);
 });

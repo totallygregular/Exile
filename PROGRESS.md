@@ -14,6 +14,7 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Read-only Build Inspector for saved plans, guide levels, visual loadouts, planned passive routes, PoB results, Architect variants and shopping lists
 - [x] Visual stash grid, unique catalogue and per-league currency slots with keyboard, touch and list access
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
+- [x] Catalogue-driven build generation, connected passive routing, multi-encounter batches, local link validation and attribute recalculation
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests
 - [x] Architect discovery across saved alternatives, controlled item swaps, respec budgets and passive ordering
 - [x] Field test journal and Build DNA ranking, patch note matching against character and saved plans
