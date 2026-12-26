@@ -52,10 +52,23 @@ export function comparisons(trials: Trial[], spec: JobSpec, period = 4) {
           t.level !== 85 ||
           t.tree !== "1_0" ||
           t.baseClass !== spec.base ||
-          (t.ascendancy === "None" ? "" : t.ascendancy) !== spec.asc,
+          (t.ascendancy === "None" ? "" : t.ascendancy) !==
+            (!spec.asc && spec.ascPoints ? t.lab?.quote.ascendancy : spec.asc),
       )
     )
       flags.add("Profile mismatch");
+    for (const t of pair) {
+      const link = t.lab?.quote.link;
+      if (
+        (spec.anchor && link?.id !== spec.anchor) ||
+        (link &&
+          (!t.nodes.includes(link.node) ||
+            !t.gear.includes(link.item) ||
+            t.ascendancy !== link.asc ||
+            !link.skills.includes(t.main)))
+      )
+        flags.add("Build interaction missing");
+    }
     const price = cost(sample, spec);
     if (spec.budget !== "" && (price == null || price > Number(spec.budget)))
       flags.add("Budget not verified");

@@ -42,6 +42,7 @@ export function rareFor(
   step: number,
   kinds: string[],
   index: number,
+  spirit = false,
 ): Part | undefined {
   const high = b.loadout === "Rare+";
   const order = [0, 1, 2].sort((a, c) => main.req[c] - main.req[a]);
@@ -143,6 +144,7 @@ export function rareFor(
       ]
     : [
         "IncreasedLife",
+        ...(spirit ? ["IncreasedSpirit"] : []),
         "MovementVelocity",
         ...(b.focus === "Damage" ? offensive.slice(0, 3) : []),
         "AllResistances",

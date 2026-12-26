@@ -245,3 +245,50 @@ test("rare prices, optimisation rounds and shared boss actions survive a saved r
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
 });
+
+test("a class and weapon brief finds and pins the Spirit interaction on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 850 });
+  await open(page);
+  await page
+    .getByLabel("Required mechanics or names")
+    .fill("Witch and Crossbow");
+  await expect(
+    page.getByRole("combobox", { name: "Build class", exact: true }),
+  ).toHaveValue("Witch");
+  await expect(
+    page.getByRole("combobox", { name: "Build ascendancy", exact: true }),
+  ).toHaveValue("*");
+  const card = page.locator(".build-link").first();
+  for (const text of [
+    "Infernalist",
+    "Beidat's Will",
+    "Ancestral Arbalest",
+    "Artillery Ballista",
+    "Siege Ballista",
+  ])
+    await expect(card).toContainText(text);
+  await card.getByRole("button", { name: "Focus on this interaction" }).click();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  const post = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().endsWith("/api/jobs"),
+  );
+  await page.getByText("Simulate at 85", { exact: true }).click();
+  const { spec } = (await post).postDataJSON();
+  expect(spec).toMatchObject({
+    anchor: "46644|Ancestral Arbalest",
+    base: "Witch",
+    asc: "",
+    ascPoints: 8,
+    main: "",
+  });
+  expect(JSON.stringify(spec)).not.toMatch(
+    /xml|equipment|Vaelith|carry|payoff/i,
+  );
+  await expect(page.locator(".sim-state")).toHaveText("queued");
+  await page.getByText("Cancel simulation").click();
+  await expect(page.locator(".sim-state")).toHaveText("cancelled");
+});

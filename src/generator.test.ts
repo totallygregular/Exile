@@ -3,6 +3,8 @@ import { expect, test } from "vitest";
 import { priceKey } from "./architect";
 import {
   buildXml,
+  discover,
+  namedProfile,
   compatible,
   generateBuilds,
   generationJob,
@@ -13,6 +15,7 @@ import {
   type Brief,
   type Catalogue,
 } from "./generator";
+import { deployment, spiritScaling } from "./interactions";
 import type { Atlas } from "./tree-model";
 const data: Catalogue = JSON.parse(
   readFileSync("public/architect-1_0.json", "utf8"),
@@ -149,4 +152,148 @@ test("mechanic search works without a seed and exclusions and budgets stay hard"
   expect(priceOf(c, prices, unit, "12").eligible).toBe(true);
   expect(priceOf(c, prices, unit, "11").eligible).toBe(false);
   expect(priceOf(c, prices, "Exalted Orb", "12").eligible).toBe(false);
+});
+
+const witch: Brief = {
+  ...brief,
+  base: "Witch",
+  asc: "",
+  include: "Witch and Crossbow",
+  main: "",
+  points: 108,
+  ascPoints: 8,
+  loadout: "Rare",
+};
+test("discover reachable sources and compatible weapon scaling without specifying an ascendancy, skill or item", () => {
+  expect(namedProfile(data, witch.include)).toEqual({ base: "Witch", asc: "" });
+  expect(namedProfile(data, "crossbow Infernalist")).toEqual({
+    base: "Witch",
+    asc: "Infernalist",
+  });
+  expect(namedProfile(data, "Shadow Assault")).toBeUndefined();
+  const ideas = discover(data, atlas, witch);
+  expect(ideas).toHaveLength(1);
+  expect(ideas[0]).toMatchObject({
+    asc: "Infernalist",
+    passive: "Beidat's Will",
+    resource: "Spirit",
+    item: "Ancestral Arbalest",
+    rule: "Ancestral Bond",
+    ballista: true,
+  });
+  expect(ideas[0].skills.sort()).toEqual([
+    "Artillery Ballista",
+    "Siege Ballista",
+  ]);
+  expect(
+    spiritScaling(ideas[0], { Life: 2512, Spirit: 184, SpiritUnreserved: 32 }),
+  ).toEqual({ base: 100, increments: 18, next: 6 });
+  expect(ideas[0].source.join()).toContain("per 25 Maximum Life");
+  expect(ideas[0].payoff.join()).toContain("per 10 Spirit");
+  for (const [base, include, passive, item] of [
+    ["Witch", "Staff", "Sanguimancy", "The Burden of Shadows"],
+    ["Witch", "Wand", "Incessant Cacophony", "Liminal Coil"],
+    ["Druid", "Crossbow", "Sacred Flow", "Ancestral Arbalest"],
+  ])
+    expect(discover(data, atlas, { ...witch, base, include })).toContainEqual(
+      expect.objectContaining({ passive, item }),
+    );
+});
+test("interaction discovery respects exclusions, points, levels and locked skills", () => {
+  for (const change of [
+    { exclude: "Ancestral Arbalest" },
+    { exclude: "Spirit" },
+    { exclude: "Ballista" },
+    { exclude: "Beidat’s Will" },
+    { exclude: "Ancestral Bond" },
+    { asc: "Blood Mage" },
+    { ascPoints: 2 },
+    { ascPoints: 0 },
+    { level: 49 },
+    { main: "Spark" },
+    { include: "Bow" },
+    { loadout: "Reuse" as const },
+  ]) {
+    expect(
+      discover(data, atlas, { ...witch, ...change }).some(
+        (i) => i.item === "Ancestral Arbalest",
+      ),
+      JSON.stringify(change),
+    ).toBe(false);
+  }
+  expect(generateBuilds(data, atlas, { ...witch, anchor: "unknown" })).toEqual(
+    [],
+  );
+  expect(
+    generateBuilds(data, atlas, {
+      ...witch,
+      anchor: "46644|Ancestral Arbalest",
+      exclude: "Spirit",
+    }),
+  ).toEqual([]);
+});
+test("the Witch brief actually equips the discovered crossbow, takes its source and selects the bolt", () => {
+  const rows = generateBuilds(data, atlas, witch);
+  const linked = rows.filter((c) => c.interaction);
+  expect(linked.map((c) => c.main.name).sort()).toEqual([
+    "Artillery Ballista",
+    "Siege Ballista",
+  ]);
+  expect(rows.every((c) => c.weaponType === "Crossbow")).toBe(true);
+  expect(
+    rows.some((c) => c.ascendancy === "Blood Mage" && !c.interaction),
+  ).toBe(true);
+  for (const c of linked) {
+    expect(c.route.ids).toContain(46644);
+    expect(c.gear.find((g) => g.slot === "Weapon 1")?.name).toBe(
+      "Ancestral Arbalest",
+    );
+    expect(
+      c.gear.some(
+        (g) =>
+          g.raw.startsWith("Rarity: RARE") && /\+\d+ to Spirit/.test(g.raw),
+      ),
+    ).toBe(true);
+    expect(c.ascendancy).toBe("Infernalist");
+    expect(c.secondary).toBeUndefined();
+    const xml = buildXml(data, witch, c, "Pinnacle");
+    expect(xml).toContain('ascendancyInternalId="Witch1"');
+    expect(xml).toContain('mainActiveSkill="2"');
+  }
+  const pinned = generateBuilds(data, atlas, {
+    ...witch,
+    anchor: linked[0].interaction!.id,
+  });
+  expect(pinned.length).toBeGreaterThan(1);
+  expect(
+    pinned.every(
+      (c) =>
+        c.interaction?.id === linked[0].interaction!.id &&
+        c.route.ids.includes(46644),
+    ),
+  ).toBe(true);
+}, 30000);
+test("one placed totem is restored, other reservations stay spent and the limit caps count", () => {
+  const stats = {
+    Spirit: 184,
+    ActiveTotemLimit: 4,
+    PlacementSpirit: 38,
+    SpiritUnreserved: 146,
+  };
+  expect(deployment(stats)).toMatchObject({
+    count: 4,
+    remaining: 32,
+    shortfall: 0,
+  });
+  expect(deployment({ ...stats, SpiritUnreserved: 104 })).toMatchObject({
+    available: 142,
+    count: 3,
+    remaining: 28,
+    shortfall: 10,
+  });
+  expect(
+    deployment({ ...stats, SpiritUnreserved: 146, ActiveTotemLimit: 2 }),
+  ).toMatchObject({ count: 2, remaining: 108, shortfall: 0 });
+  expect(deployment({ ...stats, PlacementSpirit: 0 })).toBeUndefined();
+  expect(deployment({ Spirit: 184 })).toBeUndefined();
 });

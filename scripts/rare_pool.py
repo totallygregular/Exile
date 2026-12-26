@@ -48,6 +48,7 @@ FAMILIES = [
     "Dexterity",
     "Intelligence",
     "IncreasedLife",
+    "IncreasedSpirit",
     "IncreasedMana",
     "ManaRegeneration",
     "LocalIncreasedEnergyShieldPercent",

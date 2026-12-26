@@ -14,6 +14,27 @@
       "MirageArcherCanUse"
     ]
   },
+  "ArtilleryBallistaPlayer": {
+    "fire": "ArtilleryBallistaProjectilePlayer",
+    "slot": 2,
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Rain",
+      "Area",
+      "ProjectileSpeed",
+      "ProjectileNumber",
+      "ProjectileNoCollision",
+      "Sustained",
+      "Bow",
+      "GroundTargetedProjectile",
+      "AttackInPlaceIsDefault",
+      "UsedByTotem",
+      "UsedByProxy",
+      "AttackInPlace"
+    ]
+  },
   "CrossbowRequiemAmmoPlayer": {
     "fire": "CrossbowRequiemPlayer",
     "types": [
@@ -252,6 +273,26 @@
       "UsableWhileMoving",
       "MirageArcherCanUse",
       "Merging"
+    ]
+  },
+  "SiegeBallistaPlayer": {
+    "fire": "SiegeBallistaProjectilePlayer",
+    "slot": 2,
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "Barrageable",
+      "AttackInPlaceIsDefault",
+      "Fire",
+      "Area",
+      "CannotChain",
+      "UsedByTotem",
+      "UsedByProxy",
+      "AttackInPlace",
+      "Sustained",
+      "Rain"
     ]
   },
   "SiegeCascadeAmmoPlayer": {

@@ -1,3 +1,4 @@
+import { InteractionCard } from "./interaction-card";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownToLine, Gauge, RefreshCw, Timer } from "lucide-react";
 import { archive, enqueue, endJob, history, pending, type Job } from "./jobs";
@@ -366,6 +367,15 @@ function Board({
       .filter(Boolean)
       .join(" · ");
   const rows = rank(all, sort, basis);
+  const featured = rows.filter(
+    (r, i) =>
+      r.sample.lab?.quote.link &&
+      rows.findIndex(
+        (x) =>
+          x.sample.lab?.quote.link?.id === r.sample.lab?.quote.link?.id &&
+          x.sample.main === r.sample.main,
+      ) === i,
+  );
   const valid = rows.filter((r) => !r.flags.length);
   const ranked = valid.filter((r) => r[sort] != null);
   const selected = rows.find((r) => r.name === pick) ?? rows[0];
@@ -394,6 +404,28 @@ function Board({
               checks failed.
             </small>
           )}
+        </div>
+      )}
+      {!!featured.length && (
+        <div className="sim-report">
+          <strong>Discovered interactions</strong>
+          <small>
+            Open a measured example for each pairing. All targets and setup
+            checks still apply.
+          </small>
+          {featured.map((r) => (
+            <button
+              type="button"
+              key={r.name}
+              onClick={() => {
+                select(r.name);
+                detail.current?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {r.sample.lab?.quote.link?.passive} →{" "}
+              {r.sample.lab?.quote.link?.item} · {r.sample.main}
+            </button>
+          ))}
         </div>
       )}
       {report && (
@@ -532,6 +564,11 @@ function Board({
                 <small>Phys max hit</small>
                 {fmt(r.physical)}
               </span>
+              {r.sample.lab?.quote.link?.ballista && (
+                <small className="sim-wide">
+                  Single Ballista profile · total turret damage unknown
+                </small>
+              )}
               {goals && (
                 <span className="sim-wide">
                   {r.sample.lab?.quote.weapon &&
@@ -684,6 +721,9 @@ function Detail({
             (t.lab.inherited ? " · tree from " : " · followed ") + t.lab.parent}
         </small>
       )}
+      {t.lab?.quote.link && (
+        <InteractionCard idea={t.lab.quote.link} trial={r.boss} />
+      )}
       {delta && <p>Changes versus {delta.name}</p>}
       <div className="sim-grid">
         {metrics.map(([title, get]) => {
@@ -781,34 +821,43 @@ function Detail({
           )}
         </div>
       )}
-      <div>
-        <strong>Single-skill rhythm</strong>
-        <p>
-          {t.main}
-          {interval
-            ? " · roughly one use every " +
-              fmt(interval, 2) +
-              " s at PoB’s rate"
-            : " · rate unavailable"}
-          {t.stats.Cooldown
-            ? " · " + fmt(t.stats.Cooldown, 2) + " s cooldown"
-            : ""}
-        </p>
-        <p>
-          {t.net == null
-            ? "Mana rate unavailable."
-            : t.net < 0
-              ? "Mana deficit at full rate." +
-                (seconds
-                  ? " Roughly " +
-                    fmt(seconds, 1) +
-                    " s from full on regeneration alone."
-                  : "")
-              : "Regeneration covers the reported mana cost per second."}{" "}
-          This assumes continuous use, with no leech, flasks, extra skills or
-          dodging.
-        </p>
-      </div>
+      {t.parts?.some(
+        (p) => p.stats.ActiveTotemLimit > 0 && p.kind === "linked",
+      ) ? (
+        <small>
+          The firing rate belongs to a single Ballista. Placement, overlap and
+          target coverage determine total damage.
+        </small>
+      ) : (
+        <div>
+          <strong>Single-skill rhythm</strong>
+          <p>
+            {t.main}
+            {interval
+              ? " · roughly one use every " +
+                fmt(interval, 2) +
+                " s at PoB’s rate"
+              : " · rate unavailable"}
+            {t.stats.Cooldown
+              ? " · " + fmt(t.stats.Cooldown, 2) + " s cooldown"
+              : ""}
+          </p>
+          <p>
+            {t.net == null
+              ? "Mana rate unavailable."
+              : t.net < 0
+                ? "Mana deficit at full rate." +
+                  (seconds
+                    ? " Roughly " +
+                      fmt(seconds, 1) +
+                      " s from full on regeneration alone."
+                    : "")
+                : "Regeneration covers the reported mana cost per second."}{" "}
+            This assumes continuous use, with no leech, flasks, extra skills or
+            dodging.
+          </p>
+        </div>
+      )}
       <div>
         <strong>
           {r.price == null

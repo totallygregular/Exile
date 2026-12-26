@@ -10,6 +10,8 @@ import {
 import { priceKey, type Edits, type Filters, type Trial } from "./architect";
 import { loadout } from "./changes";
 import { character, download, orbs, type Snap } from "./domain";
+import { InteractionCard } from "./interaction-card";
+import { eligibleAscendancies } from "./interactions";
 import { SimulationPanel, useQueue } from "./simulation-page";
 import { makeSpec, type Goals } from "./job-spec";
 import { Panel } from "./ui";
@@ -17,6 +19,8 @@ import { useAtlas } from "./passive-map";
 import { plain, type Atlas } from "./tree-model";
 import {
   buildXml,
+  discover,
+  namedProfile,
   encounters,
   generationJob,
   isSupport,
@@ -141,7 +145,24 @@ function Studio({
   const allowedMains = weapons.restricted
     ? mains.filter((g) => choicesFor(g).some(weapons.accepts))
     : mains;
-  const mismatch = !!b.main && !allowedMains.some((g) => g.variant === b.main);
+  const mismatch =
+    !!b.main &&
+    (!allowedMains.some((g) => g.variant === b.main) ||
+      (!!b.secondary &&
+        mains.some(
+          (g) => g.variant === b.main && g.types.includes("TotemsAreBallistae"),
+        )));
+  const ideas = useMemo(() => discover(data, atlas, b), [data, atlas, b]);
+  const pinned = ideas.find((l) => l.id === b.anchor);
+  const blocked =
+    mismatch ||
+    !!(b.anchor && !pinned) ||
+    (weapons.restricted && !allowedMains.length);
+  const subclasses = eligibleAscendancies(
+    data,
+    { ...b, asc: "", ascPoints: 8 },
+    atlas,
+  );
   const supportCount = data.gems.filter(isSupport).length;
   const enemies: Enemy[] = target === "Both" ? ["None", "Pinnacle"] : [target];
   const priceFor = (v: Candidate) => priceOf(v, prices, unit, budget);
@@ -149,7 +170,25 @@ function Studio({
   const selected = results?.[active];
   const baseline = trials.find((t) => t.id === seed);
   function edit(d: Partial<Brief>) {
-    set({ ...b, ...d });
+    const profile =
+      d.include != null ? namedProfile(data, d.include) : undefined;
+    const change =
+      profile &&
+      (profile.base !== b.base ||
+        profile.asc !== b.asc ||
+        (!profile.asc && !b.ascPoints));
+    const reset =
+      d.base != null ||
+      d.asc != null ||
+      d.include != null ||
+      d.main != null ||
+      d.secondary != null;
+    set({
+      ...b,
+      ...(reset ? { anchor: undefined } : {}),
+      ...d,
+      ...(change ? { ...profile, ascPoints: 8 } : {}),
+    });
     show(undefined);
     select(0);
     fail("");
@@ -253,14 +292,56 @@ function Studio({
           <div className="arch-inset stack">
             <div>
               <strong>
-                {asc || base} · Level {b.level}
+                {b.asc || b.base} · Level {b.level}
               </strong>
               <p>
-                Start with a skill or let Architect pick one. Each draft gets
-                new links, gear and a connected tree.
+                Choose a class and a weapon to discover interactions. The
+                selected character keeps the results and stays unchanged.
               </p>
             </div>
             <fieldset disabled={busy} className="stack">
+              <div className="arch-pair">
+                <label>
+                  Build class
+                  <select
+                    value={b.base}
+                    onChange={(e) =>
+                      edit({
+                        base: e.target.value,
+                        asc: "",
+                        ascPoints: 8,
+                        include: "",
+                        main: "",
+                        secondary: "",
+                      })
+                    }
+                  >
+                    {Object.keys(data.classes)
+                      .sort()
+                      .map((n) => (
+                        <option key={n}>{n}</option>
+                      ))}
+                  </select>
+                </label>
+                <label>
+                  Build ascendancy
+                  <select
+                    value={b.asc || (b.ascPoints ? "*" : "")}
+                    onChange={(e) =>
+                      edit({
+                        asc: e.target.value === "*" ? "" : e.target.value,
+                        ascPoints: e.target.value ? 8 : 0,
+                      })
+                    }
+                  >
+                    <option value="*">Any ascendancy</option>
+                    {subclasses.map((n) => (
+                      <option key={n}>{n}</option>
+                    ))}
+                    <option value="">Unascended</option>
+                  </select>
+                </label>
+              </div>
               {c.level !== 85 && (
                 <label>
                   Build level
@@ -269,8 +350,16 @@ function Studio({
                     onChange={(e) =>
                       edit({
                         ...(e.target.value === "85"
-                          ? standard
-                          : { ...starts, level: c.level }),
+                          ? {
+                              ...standard,
+                              ascPoints: b.asc || b.ascPoints ? 8 : 0,
+                            }
+                          : {
+                              ...starts,
+                              ascPoints:
+                                b.asc === asc ? starts.ascPoints : b.ascPoints,
+                              level: c.level,
+                            }),
                         main: "",
                         secondary: "",
                         ...(e.target.value !== "85" &&
@@ -356,6 +445,42 @@ function Studio({
                   onChange={(e) => edit({ exclude: e.target.value })}
                 />
               </label>
+              {!!ideas.length && (
+                <div className="stack">
+                  <strong>Build-around ideas</strong>
+                  <small>
+                    {pinned
+                      ? "Only builds using this pairing will be tested."
+                      : weapons.required
+                        ? "Architect tests these links alongside conventional builds, subject to your requirements and budget."
+                        : "Focus on a pairing to test it, or add a weapon requirement."}
+                  </small>
+                  {(pinned ? [pinned] : ideas.slice(0, 3)).map((idea) => (
+                    <InteractionCard
+                      key={idea.id}
+                      idea={idea}
+                      locked={!!pinned}
+                      onToggle={() =>
+                        edit({ anchor: pinned ? undefined : idea.id })
+                      }
+                    />
+                  ))}
+                </div>
+              )}
+              {b.anchor && !pinned && (
+                <div role="alert">
+                  This pairing no longer fits the brief.{" "}
+                  <button onClick={() => edit({ anchor: undefined })}>
+                    Clear focus
+                  </button>
+                </div>
+              )}
+              {weapons.required && !ideas.length && !mismatch && (
+                <small>
+                  No verified pairing found in this catalogue for these
+                  constraints. Compatible skills can still be tested.
+                </small>
+              )}
               <div className="arch-pair">
                 <label>
                   Priority
@@ -420,7 +545,11 @@ function Studio({
                   <option value="">Main skill only</option>
                   <option value="auto">Automatic pairing</option>
                   {mains
-                    .filter((m) => m.variant !== b.main)
+                    .filter(
+                      (m) =>
+                        m.variant !== b.main &&
+                        !m.types.includes("TotemsAreBallistae"),
+                    )
                     .map((m) => (
                       <option value={m.variant} key={m.effect}>
                         {m.name}
@@ -428,6 +557,17 @@ function Studio({
                     ))}
                 </select>
               </label>
+              {b.secondary &&
+                mains.some(
+                  (g) =>
+                    g.variant === b.main &&
+                    g.types.includes("TotemsAreBallistae"),
+                ) && (
+                  <small className="sim-warn">
+                    Choose Main skill only for Ballistas. Placement and firing
+                    have separate timings.
+                  </small>
+                )}
               {!!b.secondary && (
                 <small>
                   Uses the same weapon and attack or spell type. The companion
@@ -467,7 +607,7 @@ function Studio({
                 <label>
                   Ascendancy points
                   <input
-                    disabled={!asc}
+                    disabled={!b.asc && !b.ascPoints}
                     type="number"
                     min={0}
                     max={8}
@@ -652,7 +792,7 @@ function Studio({
                   </small>
                   <button
                     className="primary"
-                    disabled={queue.busy || mismatch}
+                    disabled={queue.busy || blocked}
                     onClick={() =>
                       void queue.submit(() =>
                         makeSpec(
@@ -696,7 +836,7 @@ function Studio({
                   support custom gear and your imported level.
                 </small>
               )}
-              <button onClick={run}>
+              <button onClick={run} disabled={blocked}>
                 <Sparkles />
                 {busy ? "Generating…" : "Generate builds"}
               </button>
@@ -793,6 +933,9 @@ function Studio({
                     </button>
                   </div>
                   <div>{selected.main.description}</div>
+                  {selected.interaction && (
+                    <InteractionCard idea={selected.interaction} />
+                  )}
                   {selected.secondary && (
                     <p>
                       Second skill ·{" "}

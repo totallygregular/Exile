@@ -253,3 +253,18 @@ def test_all_targets_require_matching_measured_stats_and_real_caps():
         "Lightning resistance",
     ]
     assert coverage < 1
+
+
+@pytest.mark.parametrize("name", ["ArtilleryBallista", "SiegeBallista"])
+def test_ballista_requires_its_projectile_profile_and_links(name):
+    place, bolt = name + "Player", name + "ProjectilePlayer"
+    root = ET.fromstring(
+        f'<PathOfBuilding2><Build/><Tree><Spec/></Tree><Skills><SkillSet><Skill mainActiveSkill="2"><Gem skillId="{place}"/><Gem skillId="Link"/></Skill></SkillSet></Skills></PathOfBuilding2>'
+    )
+    architect.validate_generated(root, deepcopy(root), [bolt, "Link"])
+    for effects in ([place, "Link"], [bolt], ["DefaultAttack", bolt, "Link"]):
+        with pytest.raises(ValueError):
+            architect.validate_generated(root, deepcopy(root), effects)
+    root.find("Skills/SkillSet/Skill").set("mainActiveSkill", "1")
+    with pytest.raises(ValueError):
+        architect.validate_generated(root, deepcopy(root), [bolt, "Link"])

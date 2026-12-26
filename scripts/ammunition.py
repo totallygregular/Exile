@@ -1,4 +1,4 @@
-"""Derive crossbow firing effects and support types from the pinned PoB2 gems."""
+"""Derive crossbow ammunition and Ballista firing effects and support types from the pinned PoB2 gems."""
 
 import json
 import re
@@ -17,19 +17,35 @@ def ammunition(data):
         re.MULTILINE | re.DOTALL,
     ):
         loading = string(entry, "grantedEffectId")
-        if string(
-            entry, "gemType"
-        ) != "Attack" or "CrossbowAmmoSkill" not in skills.get(loading, ""):
+        placement = skills.get(loading, "")
+        ballista = (
+            "SkillType.TotemsAreBallistae" in placement and '"Crossbow"' in placement
+        )
+        if string(entry, "gemType") != "Attack" or not (
+            ballista or "CrossbowAmmoSkill" in placement
+        ):
             continue
         fire = string(entry, "additionalGrantedEffectId1")
         skill = skills[fire]
         if (
-            not re.search(r"grantedEffectDisplayOrder = \{ 1, 0,? \}", entry)
+            (
+                ballista
+                and (
+                    "grantedEffectDisplayOrder" in entry
+                    or "SkillType.UsedByTotem" not in skill
+                    or "SkillType.Hit" not in skill
+                )
+            )
+            or (
+                not ballista
+                and not re.search(r"grantedEffectDisplayOrder = \{ 1, 0,? \}", entry)
+            )
             or '"Crossbow"' not in skill
         ):
             raise ValueError(f"Check ammunition order for {loading}")
         result[loading] = {
             "fire": fire,
+            **({"slot": 2} if ballista else {}),
             "types": values(skill, "skillTypes", r"SkillType\.(\w+)"),
         }
     if not result:

@@ -6,9 +6,21 @@ Open **Architect** at [poe.gregular.org](https://poe.gregular.org/) or in the Wi
 
 Open **Architect → Generate**, choose a main skill or leave it on Automatic, and enter a brief such as `Movement + poison`. Press **Simulate at 85**. This submits one request. You can close the tab or turn off the phone. On return, choose the same league and character and open **Recent simulations**. You can queue a brief while the companion is offline. The website needs a connection to submit it.
 
+### Discover build interactions
+
+Try `Witch and Crossbow` under **Required mechanics or names**, or select **Witch** and **Any ascendancy** and press **Crossbow**. Leave the main skill on Automatic, use generated gear and leave the second skill off. The character you opened still owns the results. Changing the theorycraft class has no effect on the character.
+
+**Build-around ideas** connects reachable ascendancy passives to compatible unique weapons that scale with a resource or condition. Expand the item conditions to see the supporting modifiers. A weapon brief automatically includes matching interactions alongside other options within the trial budget. **Focus on this interaction** restricts every draft and refinement to one pairing. If the pairing no longer fits, clear the focus or change the brief. The worker rechecks the pairing against the pinned catalogue, equipped gear and passive route. **Discovered interactions** opens examples from the measured results, including near misses.
+
+For example, Infernalist’s Beidat’s Will reserves 33% of Life and adds 1 Spirit per 25 maximum Life. Ancestral Arbalest adds physical damage per 10 Spirit and grants Ancestral Bond. Placing a Ballista can summon several at once. Both the totem cap and the Spirit available for reservations matter. Architect tries eligible Spirit rolls on rare gear and checks Artillery Ballista and Siege Ballista separately.
+
+In one generated level 85 Artillery setup, PoB2 reported 184 Spirit, a limit of four and a cost of 38 per Ballista. Four would reserve 152 and leave 32. The estimate restores the first simulated Ballista’s reservation before calculating the budget. Other reservations still count. The damage shown is a projectile profile for one Ballista. Multiple hits, overlap, uptime and in-game deployment need separate verification.
+
+Discovery covers selected modifier patterns in the pinned data, including Spirit, Life costs and curses. It can miss interactions. A matching modifier does not establish that a conditional effect is active or that the build will meet a damage target. Update the [Windows worker](#enable-once-on-windows) before submitting these briefs.
+
 ### Weapon requirements and damage targets
 
-Select a character with the intended ascendancy, leave the main skill on Automatic and try `Crossbow`. Weapon family terms in the required and excluded fields check the skill’s compatible weapons and the equipped base. Use `+` between requirements, for example `Crossbow + Lightning`. The ammunition gem stays in the build. The worker verifies its specific firing effect, every expected support and the original weapon. Earlier results without weapon evidence need a fresh run.
+Choose a build class and ascendancy, leave the main skill on Automatic and try `Crossbow`. Weapon family terms in the required and excluded fields check the skill’s compatible weapons and the equipped base. Use `+` between requirements, for example `Crossbow + Lightning`. The ammunition gem stays in the build. The worker verifies its specific firing effect, every expected support and the original weapon. Earlier results without weapon evidence need a fresh run.
 
 **Level 85 targets** starts with no minimums. Choose the damage metric, enter a minimum pinnacle DPS and effective HP, or use the 80k / 4k preset. Capped elemental resistances require at least 75% and no remaining gap to the character’s cap on fire, cold and lightning. Effective HP uses PoB2’s boss damage mix. Check individual maximum hits as well. If no valid build clears every target, the table shows the failed checks. Near misses can guide refinement without winning.
 
@@ -82,7 +94,7 @@ Check that the PC is awake, the updated companion is running, the local Spark te
 
 ## Generate builds from a brief
 
-Choose **Architect → Generate** with an imported character. No saved PoB setup is required. The generator takes the character's class and ascendancy. Level 85 is the default. Select the imported level for a manual run using estimated allocated points. It leaves the actual character, stash and currency alone.
+Choose **Architect → Generate** with an imported character. No saved PoB setup is required. The character’s class and ascendancy are editable defaults. Level 85 is the default. Select the imported level for a manual run using estimated allocated points. It leaves the actual character, stash and currency alone.
 
 1. Pick **Automatic** and try `Movement + poison`, or select **Spark** and require `Rapid Casting`. Use a plus sign or comma between terms. The generator looks for each term across descriptions, equipment and passives. Movement, dash, spell, attack, projectile and melee terms constrain the main skill. Exclude unwanted names or mechanics in the second field. Text matches are leads. Check which effect actually enables an ailment, trigger or conversion.
 2. Choose a priority, available sockets and point limits. **Build a unique gear set** fills supported armour and jewellery slots where possible. **Weapon and one unique** isolates the core interaction. To test a different skill on familiar equipment, use **Add simulations**, choose **Keep PoB armour and jewellery** and select that simulation. Its active armour and jewellery are copied without unique IDs. Weapons, skills, passives, encounter settings, notes and old numbers are discarded.

@@ -1,3 +1,4 @@
+import { linkIdeas, eligibleAscendancies, type Link } from "./interactions.ts";
 import ammunition from "./ammunition.json" with { type: "json" };
 import { rareFor, rareRevision, weaponKind } from "./rare-gear.ts";
 import {
@@ -68,6 +69,7 @@ export type Brief = {
   focus: "Balanced" | "Damage" | "Defence" | "Speed";
   loadout: "Kit" | "Core" | "Reuse" | "Rare" | "Rare+";
   secondary?: string;
+  anchor?: string;
   carry: Part[];
 };
 export const wearable = [
@@ -87,8 +89,10 @@ export const encounters = {
 };
 export type Enemy = keyof typeof encounters;
 export const isSupport = (g: Active | Support): g is Support => "family" in g;
-const shots: Record<string, { fire: string; types: string[] } | undefined> =
-  ammunition;
+const shots: Record<
+  string,
+  { fire: string; types: string[]; slot?: number } | undefined
+> = ammunition;
 // Keep the load gem in the XML. Its displayed attack handles projectile supports.
 function firingTypes(g: Active): Active {
   const shot = shots[g.effect];
@@ -105,7 +109,7 @@ export function mainSkills(catalogue: Catalogue, level: number) {
         g.tier <= g.levels.length &&
         g.levels[g.tier - 1] <= level &&
         ["Attack", "Spell"].includes(g.kind) &&
-        g.types.includes("Hit") &&
+        (g.types.includes("Hit") || shots[g.effect]?.slot === 2) &&
         !g.types.some((x) =>
           ["Triggered", "Persistent", "HasReservation", "UsedByProxy"].includes(
             x,
@@ -372,7 +376,15 @@ export function weaponFilter(
     avoid = new Set<string>();
   function parse(text: string, exclude: boolean) {
     const rest: string[] = [];
-    for (const raw of keywords(text).map(lower)) {
+    for (const raw of keywords(text)
+      .flatMap((term) => {
+        const parts = term.split(/\s+and\s+/);
+        return !exclude &&
+          parts.some((p) => p === lower(b.asc) || p === lower(b.base))
+          ? parts
+          : [term];
+      })
+      .map(lower)) {
       let term = raw
         .replace(/\b(one|two)[ -]hand(?:ed)? /, "$1 hand ")
         .replace(/\bstaves\b/, "staff")
@@ -425,6 +437,7 @@ function gearFor(
   required: string[],
   b: Brief,
   step: number,
+  link?: Link,
 ) {
   const ranked = pool
     .map((g) => {
@@ -479,7 +492,11 @@ function gearFor(
   const weapon = ranked.filter(
     (r) => weapons.includes(r.g.kind) && !shields.includes(r.g.kind),
   );
-  if (rareWeapon && !weapon.some((r) => requiredUnique(r.g)))
+  if (link) {
+    const chosen = weapon.find((r) => r.g.name === link.item);
+    if (!chosen) return [];
+    equip("Weapon 1", chosen.g);
+  } else if (rareWeapon && !weapon.some((r) => requiredUnique(r.g)))
     equipped.push(rareWeapon);
   else if (weapons.every((k) => shields.includes(k)) && weapons.length) {
     const shield = ranked.find((r) => weapons.includes(r.g.kind));
@@ -532,6 +549,12 @@ function gearFor(
           step,
           [slot.replace(/ \d$/, "")],
           wearable.indexOf(slot) + 1,
+          link?.resource === "Spirit" &&
+            !link.source.some((t) =>
+              /cannot gain spirit from equipment/i.test(t),
+            ) &&
+            step % 3 !== 2 &&
+            (slot === "Body Armour" || step % 3 === 1),
         );
         if (piece) {
           equipped.push(piece);
@@ -620,7 +643,13 @@ function scaling(main: Active, text: string, focus: Brief["focus"]) {
     (conditional ? 0.35 : 1)
   );
 }
-function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
+function planner(
+  atlas: Atlas,
+  data: Catalogue,
+  b: Brief,
+  banned: string[],
+  link?: Link,
+) {
   const start = atlas.nodes.find((n) => n.classes?.includes(b.base));
   const ascStart = atlas.nodes.find(
     (n) => n.kind === "ascendancy" && n.asc === b.asc,
@@ -642,6 +671,14 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
       continue;
     const version = n.variants?.[b.base] ?? n;
     const text = lower([version.name, ...(version.stats ?? [])].join(" "));
+    // Avoid silently reserving more pools on top of the chosen engine.
+    if (
+      link &&
+      n.asc &&
+      n.id !== link.node &&
+      /reserves? \d+% of (?:maximum )?life/i.test(text)
+    )
+      continue;
     if (!root && hits(text, banned)) continue;
     graph.set(n.id, []);
     nodes.set(n.id, { n, name: plain(version.name), text });
@@ -666,11 +703,23 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
     for (const [id, { n, text }] of nodes) {
       const value = Math.max(
         0,
-        rating(text, tags, required, focus) + scaling(main, text, focus),
+        rating(text, tags, required, focus) +
+          scaling(main, text, focus) +
+          (main.types.includes("TotemsAreBallistae") &&
+          /totem limit|totems? deal|totem damage|totem attack speed/.test(text)
+            ? 100
+            : 0) +
+          (link?.resource === "Spirit" && /increased maximum life/.test(text)
+            ? 10
+            : 0),
       );
       scores.set(
         id,
-        n.kind === "attribute" ? 3 : value * (n.kind === "notable" ? 2 : 1),
+        id === link?.node
+          ? 1e6
+          : n.kind === "attribute"
+            ? 3
+            : value * (n.kind === "notable" ? 2 : 1),
       );
     }
     function connect(root: number, budget: number) {
@@ -745,6 +794,8 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
 
 export type Candidate = {
   weaponType?: string;
+  ascendancy?: string;
+  interaction?: Link;
   name: string;
   main: Active;
   secondary?: { gem: Active; level: number; supports: Support[] };
@@ -756,11 +807,14 @@ export type Candidate = {
   focus: Brief["focus"];
   matches: string[];
 };
-export function generateBuilds(
+function sweep(
   data: Catalogue,
   atlas: Atlas,
   b: Brief,
-  refine = false,
+  refine: boolean,
+  limit: number,
+  link?: Link,
+  offset = 0,
 ) {
   const cls = data.classes[b.base];
   if (
@@ -787,6 +841,12 @@ export function generateBuilds(
     .filter(
       (g) =>
         (!restricted || choicesFor(g).some(accepts)) &&
+        (!link || link.skills.includes(g.name)) &&
+        (!g.types.includes("TotemsAreBallistae") ||
+          (!b.secondary &&
+            (link?.ballista ||
+              !!b.main ||
+              terms.some((t) => /totem|ballista/.test(t))))) &&
         (b.main
           ? g.variant === b.main
           : !/under the Cull threshold|can only be used against|can only be used on/i.test(
@@ -827,14 +887,18 @@ export function generateBuilds(
   const armour = data.uniques.filter(
     (g) => !g.manual && g.level <= b.level && !hits(gearText(g), banned),
   );
-  const route = planner(atlas, data, b, banned);
+  const route = planner(atlas, data, b, banned, link);
   const candidates: Candidate[] = [];
   const signatures = new Set<string>();
   const options = skills.slice(0, refine ? 8 : 16);
-  const limit = refine ? 48 : 12;
+  // Give different ascendancies different first trials in the limited PoB batch.
+  if (!terms.length && options.length)
+    options.push(...options.splice(0, offset % options.length));
+
   const secondaries = b.secondary
     ? mainSkills(data, b.level).filter(
         (g) =>
+          !g.types.includes("TotemsAreBallistae") &&
           !hits(describe(g), banned) &&
           (b.secondary === "auto"
             ? !g.types.some((t) =>
@@ -906,6 +970,7 @@ export function generateBuilds(
         need.filter((t) => !links.includes(t)),
         { ...b, focus },
         step,
+        link,
       );
       if (!gear.length) continue;
       const weapon = gear.find(
@@ -976,6 +1041,7 @@ export function generateBuilds(
       const items = lower(gear.map((g) => g.raw).join("\n"));
       if (hits(items, banned)) continue;
       const path = route(main, [...tags, ...terms], need, focus);
+      if (link && !path.ids.includes(link.node)) continue;
       const evidence = [text, links, items, path.evidence].join("\n");
       if (hits(evidence, terms) !== terms.length) continue;
       const signature = JSON.stringify([
@@ -991,7 +1057,15 @@ export function generateBuilds(
       const gemLevel = main.levels.findLastIndex((l) => l <= b.level) + 1;
       candidates.push({
         weaponType: kind,
-        name: main.name + " · " + focus + " " + (candidates.length + 1),
+        ascendancy: b.asc,
+        interaction: link,
+        name:
+          main.name +
+          (link ? " · " + link.item : "") +
+          " · " +
+          focus +
+          " " +
+          (candidates.length + 1),
         main,
         secondary,
         supports,
@@ -1028,6 +1102,95 @@ export function generateBuilds(
   }
   return candidates;
 }
+export function namedProfile(data: Catalogue, text: string) {
+  const tokens = keywords(text.replace(/\s+and\s+/gi, " + "));
+  const matches = (n: string) =>
+    tokens.some((t) => {
+      const name = lower(n);
+      if (t === name) return true;
+      if (!t.startsWith(name + " ") && !t.endsWith(" " + name)) return false;
+      // Do not treat gem names such as Shadow Assault as a class change.
+      return weaponFilter({ base: n, asc: "", include: t, exclude: "" })
+        .required;
+    });
+  for (const [base, cls] of Object.entries(data.classes)) {
+    const asc = Object.keys(cls.asc).find(matches);
+    if (asc) return { base, asc };
+  }
+  const base = Object.keys(data.classes).find(matches);
+  return base ? { base, asc: "" } : undefined;
+}
+export function discover(data: Catalogue, atlas: Atlas, b: Brief) {
+  return linkIdeas(data, atlas, b, weaponFilter(b), mainSkills(data, b.level));
+}
+
+// Interleave a small group of mechanic-led builds with conventional candidates.
+// A pinned link is rebuilt from the local catalogue. Never relax it on failure.
+export function generateBuilds(
+  data: Catalogue,
+  atlas: Atlas,
+  b: Brief,
+  refine = false,
+) {
+  const limit = refine ? 48 : 12;
+  const filter = weaponFilter(b);
+  const classes = eligibleAscendancies(data, b, atlas).filter(
+    (a) => !hits(lower(a), filter.banned),
+  );
+  const ideas = discover(data, atlas, b).filter((i) =>
+    b.anchor
+      ? i.id === b.anchor
+      : filter.required || filter.terms.includes(lower(i.item)),
+  );
+  const groups: Candidate[][] = [];
+  for (const idea of ideas.slice(0, 3)) {
+    const group = sweep(
+      data,
+      atlas,
+      { ...b, asc: idea.asc },
+      refine,
+      b.anchor ? limit : refine ? 6 : 2,
+      idea,
+    );
+    if (group.length) groups.push(group);
+  }
+  if (!b.anchor)
+    for (const [index, asc] of classes.entries()) {
+      groups.push(
+        sweep(
+          data,
+          atlas,
+          { ...b, asc },
+          refine,
+          Math.ceil(limit / classes.length),
+          undefined,
+          index,
+        ),
+      );
+    }
+  const result: Candidate[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < limit && result.length < limit; i++) {
+    for (const group of groups) {
+      const c = group[i];
+      if (!c) continue;
+      const key = JSON.stringify([
+        c.ascendancy,
+        c.main.effect,
+        c.supports.map((s) => s.effect).sort(),
+        c.route.ids,
+        c.gear.map((g) => g.raw),
+        c.secondary,
+      ]);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      if (!b.asc && b.ascPoints) c.name += " · " + c.ascendancy;
+      result.push(c);
+      if (result.length === limit) break;
+    }
+  }
+  return result;
+}
 export function priceOf(
   c: Candidate,
   prices: Edits,
@@ -1058,6 +1221,7 @@ export function buildXml(
   enemy: Enemy,
 ) {
   const cls = data.classes[b.base],
+    asc = c.ascendancy ?? b.asc,
     path = c.route;
   const ids = [
     path.start,
@@ -1083,14 +1247,14 @@ export function buildXml(
       '" className="' +
       escape(b.base) +
       '" ascendClassName="' +
-      escape(b.asc || "None") +
+      escape(asc || "None") +
       '" mainSocketGroup="1"/>',
     '<Tree activeSpec="1"><Spec treeVersion="1_0" nodes="' +
       ids.join(",") +
       '" classInternalId="' +
       cls.id +
       '" ascendancyInternalId="' +
-      escape(cls.asc[b.asc] || "") +
+      escape(cls.asc[asc] || "") +
       '">',
     '<Overrides><AttributeOverride strNodes="' +
       path.attrs[0] +
@@ -1100,7 +1264,9 @@ export function buildXml(
       path.attrs[2] +
       '"/></Overrides>',
     "</Spec></Tree>",
-    '<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" set1="true" mainActiveSkill="1">',
+    '<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" set1="true" mainActiveSkill="' +
+      (shots[c.main.effect]?.slot ?? 1) +
+      '">',
     gem(c.main, c.gemLevel),
     ...c.supports.map((s) => gem(s, 1)),
     ...(c.secondary

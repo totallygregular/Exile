@@ -39,6 +39,7 @@ export const jobSchema = z.strictObject({
   focus: z.enum(["Balanced", "Speed", "Defence", "Damage"]),
   loadout: z.enum(["Kit", "Core", "Rare", "Rare+"]),
   secondary: text.optional(),
+  anchor: text.optional(),
   lab: z
     .strictObject({
       rounds: z.number().int().min(0).max(2),
@@ -111,6 +112,7 @@ export function makeSpec(
     prices: estimates,
     lab,
     secondary: b.secondary,
+    anchor: b.anchor,
   });
   if (!parsed.success)
     throw Error("Check your brief, whole-number targets, points and prices.");
@@ -124,7 +126,6 @@ export function prepare(data: Catalogue, atlas: Atlas, raw: unknown) {
   if (
     !Object.hasOwn(data.classes, s.base) ||
     (s.asc && !Object.hasOwn(data.classes[s.base].asc, s.asc)) ||
-    (!s.asc && s.ascPoints) ||
     (s.main && !mainSkills(data, 85).some((g) => g.variant === s.main))
   )
     return { tried: 0, error: "invalid" };
@@ -161,7 +162,11 @@ export function prepare(data: Catalogue, atlas: Atlas, raw: unknown) {
               focus: c.focus,
               main: c.main.name,
               weapon: c.weaponType,
-              flexTree: !c.matches.some((m) => m.endsWith(" · passive tree")),
+              ascendancy: c.ascendancy,
+              link: c.interaction,
+              flexTree:
+                !c.interaction &&
+                !c.matches.some((m) => m.endsWith(" · passive tree")),
               needs: c.needs.map((name, i) => {
                 const manual =
                   amount(s.prices[priceKey(s.unit, name)]) ?? undefined;

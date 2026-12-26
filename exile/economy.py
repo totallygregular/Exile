@@ -147,6 +147,9 @@ def price_batch(batch):
         detail = {"main": offer["main"], "focus": offer["focus"], "lines": lines}
         if offer.get("weapon"):
             detail["weapon"] = offer["weapon"]
+        for field in ("ascendancy", "link"):
+            if offer.get(field):
+                detail[field] = offer[field]
         if all("price" in line for line in lines):
             detail["total"] = math.fsum(line["price"] for line in lines)
         if options["cap"] is None or detail.get("total", math.inf) <= options["cap"]:

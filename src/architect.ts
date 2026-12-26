@@ -43,6 +43,26 @@ const lab = z.object({
   }),
   quote: z.object({
     weapon: name.optional(),
+    ascendancy: name.optional(),
+    link: z
+      .object({
+        id: name,
+        asc: name,
+        passive: name,
+        node: z.number().int().positive(),
+        item: name,
+        kind: name,
+        resource: name,
+        source: z.array(name).max(12),
+        payoff: z.array(name).max(12),
+        conditions: z.array(name).max(16),
+        rule: name.optional(),
+        rules: z.array(name).max(12),
+        skills: z.array(name).max(600),
+        ballista: z.boolean(),
+        note: name.optional(),
+      })
+      .optional(),
     main: name,
     focus: name,
     total: z.number().nonnegative().optional(),

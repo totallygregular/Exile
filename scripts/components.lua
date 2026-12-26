@@ -14,6 +14,7 @@ local function inspectParts(file)
         "TriggerTime", "TriggerRate", "TotalEHP",
         "MissingFireResist", "MissingColdResist", "MissingLightningResist",
         "ManaCost", "ManaRegenRecovery", "ManaUnreserved", "ManaPerSecondCost",
+        "Spirit", "SpiritUnreserved", "Life", "LifeUnreserved", "ActiveTotemLimit", "TotemDuration",
         "LifeCost", "Cooldown", "BoltCount", "EffectiveBoltCount", "FiringRate", "ReloadTime",
     }
     local function clean(value)
@@ -31,6 +32,10 @@ local function inspectParts(file)
             if type(value) == "number" then
                 out:write("\t", key, "=", tostring(value))
             end
+        end
+        if definition.skillTypes[SkillType.TotemsAreBallistae] and skill.skillData then
+            local reserved = skill.skillData.SpiritReservedBase
+            if type(reserved) == "number" then out:write("\tPlacementSpirit=", tostring(reserved)) end
         end
         if skill.skillData and skill.skillData.showAverage then out:write("\tAverageOnly=1") end
         out:write("\n")

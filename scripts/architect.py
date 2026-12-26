@@ -231,7 +231,12 @@ def validate_generated(root, observed, effects):
         raise ValueError("invalid selected skill")
     expected = [g.get("skillId") for g in groups[selected].findall("Gem")]
     if expected and expected[0] in AMMUNITION:
-        expected[0] = AMMUNITION[expected[0]]["fire"]
+        mapping = AMMUNITION[expected[0]]
+        if mapping.get("slot") and groups[selected].get("mainActiveSkill") != str(
+            mapping["slot"]
+        ):
+            raise ValueError("Ballista projectile not selected")
+        expected[0] = mapping["fire"]
     if (
         not expected
         or not effects
@@ -540,6 +545,12 @@ def optimise(inputs, lab, engine, destination):
     remaining = min(12, len(pool))
     scores = {}
     feasible = {}
+
+    # Only mix trees within the same ascendancy and mechanic.
+    def family(name):
+        q = quotes[name]
+        return q["main"], q.get("ascendancy"), q.get("link", {}).get("id")
+
     goals = lab.get("goals", {})
     history = []
     rows = []
@@ -555,13 +566,13 @@ def optimise(inputs, lab, engine, destination):
         )
         by_main = {}
         for name in leaders:
-            by_main.setdefault(quotes[name]["main"], name)
+            by_main.setdefault(family(name), name)
         picked = {}
         visits = {}
 
         def preference(name, by_main=by_main, visits=visits):
             q = quotes[name]
-            main = q["main"]
+            main = family(name)
             parent = by_main.get(main)
             return (
                 visits.get(main, 0),
@@ -574,7 +585,7 @@ def optimise(inputs, lab, engine, destination):
         for _ in range(count):
             name = min(pool, key=preference)
             pool.remove(name)
-            main = quotes[name]["main"]
+            main = family(name)
             picked[name] = by_main.get(main)
             visits[main] = visits.get(main, 0) + 1
         batch = [item for item in inputs if item[0]["name"] in picked]

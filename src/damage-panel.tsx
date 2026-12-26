@@ -89,6 +89,11 @@ export function DamagePanel({ trial }: { trial: Trial }) {
       {parts.map((part, i) => {
         const stat = part.stats,
           kind = mode(part);
+        if (
+          kind === "secondary" &&
+          !(stat.TotalDPS > 0 || stat.TotalDotDPS > 0)
+        )
+          return null;
         const change = (v: number) =>
           set({ ...a, connections: { ...a.connections, [i]: v } });
         return (
