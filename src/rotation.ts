@@ -66,12 +66,36 @@ export function rotation(main: Stats, other: Stats, period = 4) {
           missing <= 1e-7 ? 0 : recovery > 0 ? missing / recovery : Infinity;
         return Math.max(clock + delay, ready[i]);
       });
-      const i =
-        skills.length === 1 ||
-        starts[0] < starts[1] ||
-        (filler && starts[0] === starts[1])
-          ? 0
-          : 1;
+      let i = 0;
+      if (skills.length === 2) {
+        const priority = filler ? 0 : 1,
+          gap = 1 - priority;
+        const due = starts[priority],
+          at = starts[gap];
+        // Let a gap skill use spare time and mana without delaying the next priority hit.
+        const fits = at + skills[gap].duration <= due + 1e-8;
+        const after =
+          Math.min(capacity, mana + (at - clock) * recovery) - skills[gap].cost;
+        // Reserve the net cost of repeats too, so an early filler cannot starve a later cooldown.
+        const skill = skills[priority];
+        const interval = Math.max(
+          skill.duration,
+          skill.cooldown,
+          filler ? 0 : period,
+        );
+        const repeats = Math.max(
+          0,
+          Math.floor((horizon - due - skill.duration + 1e-8) / interval),
+        );
+        const reserve =
+          skill.cost + repeats * Math.max(0, skill.cost - interval * recovery);
+        const funded =
+          Math.min(capacity, after + (due - at) * recovery) + 1e-7 >= reserve;
+        i =
+          due + skills[priority].duration > horizon + 1e-8 || (fits && funded)
+            ? gap
+            : priority;
+      }
       const start = starts[i],
         s = skills[i],
         end = start + s.duration;

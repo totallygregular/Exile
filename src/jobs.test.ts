@@ -224,6 +224,14 @@ test("shared actions and mana limit completed hit damage and respect cooldowns",
   expect(rotation(main, { ...second, ManaCost: 101 })).toBeUndefined();
   expect(rotation(main, { ...second, LifeCost: 2 })).toBeUndefined();
   expect(rotation(main, {})).toBeUndefined();
+  const limited = rotation(
+    { ...main, ManaCost: 154, ManaUnreserved: 656, ManaRegenRecovery: 30.2 },
+    { ...second, ManaCost: 81, Speed: 1.82 },
+  )!;
+  expect(limited.events.filter((e) => e.index === 0).map((e) => e.at)).toEqual([
+    0, 4, 8, 12,
+  ]);
+  expect(limited.counts[1]).toBeGreaterThan(1);
   const cast = { ...main, Speed: 2, Cooldown: 0 };
   expect(rotation(cast, second, 4)?.counts).toEqual([26, 4]);
   expect(rotation(cast, second, 8)?.counts).toEqual([28, 2]);
