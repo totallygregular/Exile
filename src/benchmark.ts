@@ -1,3 +1,4 @@
+import { rotation } from "./rotation";
 import type { Trial } from "./architect";
 import type { JobSpec } from "./job-spec";
 import { amount, priceKey } from "./generator-utils";
@@ -10,6 +11,8 @@ function weakest(t: Trial) {
   if (values.every((v): v is number => v != null)) return Math.min(...values);
 }
 function cost(t: Trial, s: JobSpec) {
+  if (t.lab)
+    return t.lab.report.unit === s.unit ? t.lab.quote.total : undefined;
   const values = t.needs.map((n) => amount(s.prices[priceKey(s.unit, n)]));
   if (values.length && values.every((v): v is number => v !== null))
     return values.reduce((a, b) => a + b, 0);
@@ -29,7 +32,7 @@ const identity = (t: Trial) =>
     t.engine,
     t.xml.match(/<AttributeOverride[^>]*>/)?.[0],
   ]);
-export function comparisons(trials: Trial[], spec: JobSpec) {
+export function comparisons(trials: Trial[], spec: JobSpec, period = 4) {
   const groups = new Map<string, Trial[]>();
   for (const t of trials) {
     const group = groups.get(t.name) ?? [];
@@ -56,7 +59,13 @@ export function comparisons(trials: Trial[], spec: JobSpec) {
     const price = cost(sample, spec);
     if (spec.budget !== "" && (price == null || price > Number(spec.budget)))
       flags.add("Budget not verified");
+    const rhythm = b?.lab?.secondary
+      ? rotation(b.stats, b.lab.secondary, period)
+      : undefined;
     return {
+      rhythm,
+      rotationHit: rhythm?.dps,
+      score: b?.lab?.score,
       name,
       flags: [...flags],
       sample,
@@ -74,6 +83,8 @@ export function comparisons(trials: Trial[], spec: JobSpec) {
 }
 export type Comparison = ReturnType<typeof comparisons>[number];
 export const criteria = {
+  score: "Optimisation score",
+  rotationHit: "15s rotation hit DPS · estimate",
   bossHit: "Pinnacle hit DPS",
   normalHit: "Normal hit DPS",
   bossCombined: "Pinnacle combined DPS",

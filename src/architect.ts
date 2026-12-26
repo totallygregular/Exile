@@ -4,6 +4,45 @@ import { pobGemName } from "./gems";
 import { inflate, pobDocument, type Character, type Plan } from "./domain";
 
 const name = z.string().trim().min(1).max(350);
+const lab = z.object({
+  round: z.number().int().min(0).max(2),
+  parent: name.optional(),
+  inherited: z.boolean().optional(),
+  score: z.number().positive().optional(),
+  report: z.object({
+    focus: name,
+    league: z.string().max(180),
+    unit: name,
+    rate: z.number().positive().optional(),
+    fetched: z.number().int().positive().optional(),
+    state: z.enum(["off", "cached", "fresh", "unavailable", "fallback"]),
+    history: z
+      .array(
+        z.object({
+          tested: z.number().int().min(1).max(12),
+          winner: name.optional(),
+          score: z.number().positive().optional(),
+        }),
+      )
+      .max(3),
+  }),
+  quote: z.object({
+    main: name,
+    focus: name,
+    total: z.number().nonnegative().optional(),
+    lines: z
+      .array(
+        z.object({
+          name,
+          source: z.enum(["manual", "market", "allowance", "unknown", "uncut"]),
+          match: name.optional(),
+          price: z.number().nonnegative().optional(),
+        }),
+      )
+      .max(100),
+  }),
+  secondary: z.record(z.string().max(64), z.number()).optional(),
+});
 const schema = z.object({
   engine: name,
   assumptions: z.string().max(6000),
@@ -12,6 +51,7 @@ const schema = z.object({
       z.object({
         name,
         scenario: name,
+        lab: lab.optional(),
         xml: z.string().min(1).max(1500000).regex(/^\s*</),
         buttons: z.number().int().positive().max(100).nullable(),
         needs: z
@@ -460,9 +500,40 @@ export function trialPlan(
       t.assumptions,
     ].join("\n"),
     research: [
+      ...(t.lab && t.lab.report.unit === unit
+        ? [
+            "Simulation estimates · " +
+              unit +
+              (t.lab.report.fetched
+                ? " · " + new Date(t.lab.report.fetched * 1000).toLocaleString()
+                : ""),
+            ...t.lab.quote.lines
+              .filter((line) => line.price != null && line.source !== "manual")
+              .map(
+                (line) =>
+                  line.name +
+                  " · " +
+                  line.price?.toLocaleString(undefined, {
+                    maximumFractionDigits: 5,
+                  }) +
+                  " (" +
+                  line.source +
+                  ")",
+              ),
+          ]
+        : []),
       !budget ? "Budget unset. Enter a budget before saving." : "",
       ...t.needs
-        .filter((n) => amount(prices[priceKey(unit, n)]) == null)
+        .filter(
+          (n) =>
+            amount(prices[priceKey(unit, n)]) == null &&
+            !(
+              t.lab?.report.unit === unit &&
+              t.lab.quote.lines.some(
+                (line) => line.name === n && line.price != null,
+              )
+            ),
+        )
         .map((n) => "Price needed · " + n),
     ]
       .filter(Boolean)

@@ -1,3 +1,4 @@
+import { rareFor, rareRevision, weaponKind } from "./rare-gear.ts";
 import {
   amount,
   keywords,
@@ -64,7 +65,8 @@ export type Brief = {
   include: string;
   exclude: string;
   focus: "Balanced" | "Damage" | "Defence" | "Speed";
-  loadout: "Kit" | "Core" | "Reuse";
+  loadout: "Kit" | "Core" | "Reuse" | "Rare" | "Rare+";
+  secondary?: string;
   carry: Part[];
 };
 export const wearable = [
@@ -375,11 +377,19 @@ function gearFor(
     : main.kind === "Spell"
       ? ["Staff", "Wand"]
       : [];
+  const rares = b.loadout === "Rare" || b.loadout === "Rare+";
+  const rareWeapon = rares
+    ? rareFor("Weapon 1", main, b, step, weapons, 0)
+    : undefined;
+  const requiredUnique = (u: Unique) =>
+    required.some((term) => lower(u.name) === term);
   const shields = ["Targe", "Buckler"];
   const weapon = ranked.filter(
     (r) => weapons.includes(r.g.kind) && !shields.includes(r.g.kind),
   );
-  if (weapons.every((k) => shields.includes(k)) && weapons.length) {
+  if (rareWeapon && !weapon.some((r) => requiredUnique(r.g)))
+    equipped.push(rareWeapon);
+  else if (weapons.every((k) => shields.includes(k)) && weapons.length) {
     const shield = ranked.find((r) => weapons.includes(r.g.kind));
     if (!shield) return [];
     equip("Weapon 2", shield.g);
@@ -413,6 +423,29 @@ function gearFor(
                 (p) => p.slot === "Ring 1" && /use other rings/i.test(p.raw),
               ))),
       );
+      if (
+        rares &&
+        !items.some((r) => requiredUnique(r.g)) &&
+        !(
+          slot === "Ring 2" &&
+          equipped.some(
+            (p) => p.slot === "Ring 1" && /use other rings/i.test(p.raw),
+          )
+        )
+      ) {
+        const piece = rareFor(
+          slot,
+          main,
+          b,
+          step,
+          [slot.replace(/ \d$/, "")],
+          wearable.indexOf(slot) + 1,
+        );
+        if (piece) {
+          equipped.push(piece);
+          continue;
+        }
+      }
       const merit = (item: (typeof items)[number]) =>
         item.score +
         (item.g.mods.includes("to all Elemental Resistances") ? 9 : 0) +
@@ -566,6 +599,7 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
 export type Candidate = {
   name: string;
   main: Active;
+  secondary?: { gem: Active; level: number; supports: Support[] };
   supports: Support[];
   gear: Part[];
   route: Route;
@@ -574,8 +608,18 @@ export type Candidate = {
   focus: Brief["focus"];
   matches: string[];
 };
-export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
+export function generateBuilds(
+  data: Catalogue,
+  atlas: Atlas,
+  b: Brief,
+  refine = false,
+) {
   const cls = data.classes[b.base];
+  if (
+    b.loadout.startsWith("Rare") &&
+    (b.level !== 85 || data.revision !== rareRevision)
+  )
+    throw Error("Rare templates use level 85 and the matching catalogue.");
   if (!cls || (b.asc && !cls.asc[b.asc]) || atlas.version !== "1_0")
     throw Error("Choose a supported class and ascendancy.");
   if (
@@ -595,7 +639,11 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
   const skills = mainSkills(data, b.level)
     .filter(
       (g) =>
-        (!b.main || g.variant === b.main) &&
+        (b.main
+          ? g.variant === b.main
+          : !/under the Cull threshold|can only be used against|can only be used on/i.test(
+              g.description,
+            )) &&
         !hits(describe(g), banned) &&
         terms
           .filter((t) =>
@@ -633,12 +681,35 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
   const route = planner(atlas, data, b, banned);
   const candidates: Candidate[] = [];
   const signatures = new Set<string>();
-  const options = skills.slice(0, 16);
+  const options = skills.slice(0, refine ? 8 : 16);
+  const limit = refine ? 48 : 12;
+  const secondaries = b.secondary
+    ? mainSkills(data, b.level).filter(
+        (g) =>
+          !hits(describe(g), banned) &&
+          (b.secondary === "auto"
+            ? !g.types.some((t) =>
+                [
+                  "Channel",
+                  "Payoff",
+                  "UsedByProxy",
+                  "RequiresCorpse",
+                  "Triggered",
+                  "PerfectTiming",
+                  "ReadiedSkill",
+                  "RequiresTargetCorpse",
+                  "PerformsFinalStrike",
+                ].includes(t),
+              )
+            : g.variant === b.secondary),
+      )
+    : [];
+  const uniqueKind = new Map(armour.map((u) => [u.name, u.kind]));
   const focuses = [
     ...new Set([b.focus, "Damage", "Speed", "Defence"] as const),
   ];
   // Sweep across different mains before spending the remaining trials on refinements.
-  for (let step = 0; step < 6 && candidates.length < 12; step++) {
+  for (let step = 0; step < 6 && candidates.length < limit; step++) {
     for (const { g: main } of options) {
       const focus = focuses[step % focuses.length];
       const tags = words(
@@ -669,6 +740,67 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
         step,
       );
       if (!gear.length) continue;
+      const weapon = gear.find((g) => g.slot === "Weapon 1");
+      const kind =
+        weapon && (weaponKind(weapon.raw) ?? uniqueKind.get(weapon.name));
+      const second = secondaries
+        .filter(
+          (g) =>
+            g.kind === main.kind &&
+            g.effect !== main.effect &&
+            g.name !== main.name &&
+            (g.weapons.length === 0 || g.weapons.includes(kind ?? "None")),
+        )
+        .map((g) => ({
+          g,
+          score:
+            4 * hits(gemText(g), tags) +
+            (g.types.includes("Cooldown") !== main.types.includes("Cooldown")
+              ? 12
+              : 0) +
+            (g.types.includes("Cooldown") && main.types.includes("Cooldown")
+              ? -20
+              : 0) -
+            (g.description.match(
+              /requires|corpse|only be used|cull threshold|detonat|mark an enemy|must be|can only/i,
+            )
+              ? 24
+              : 0) +
+            ([
+              "Sand Scour",
+              "Arc",
+              "Spark",
+              "Lightning Arrow",
+              "Fireball",
+              "Viper Strike",
+            ].includes(g.name)
+              ? 24
+              : 0),
+        }))
+        .sort((a, b) => b.score - a.score)[0]?.g;
+      if (b.secondary && b.secondary !== "auto" && !second) continue;
+      const secondary = second
+        ? {
+            gem: second,
+            level: second.levels.findLastIndex((l) => l <= b.level) + 1,
+            supports: linksFor(
+              second,
+              allowed.filter(
+                (g) =>
+                  !supports.some(
+                    (link) =>
+                      g.family.some((id) => link.family.includes(id)) ||
+                      g.effect === link.effect,
+                  ),
+              ),
+              words(lower(second.tags)),
+              [],
+              focus,
+              Math.min(2, b.links),
+              step,
+            ),
+          }
+        : undefined;
       const items = lower(gear.map((g) => g.raw).join("\n"));
       if (hits(items, banned)) continue;
       const path = route(main, [...tags, ...terms], need, focus);
@@ -677,7 +809,9 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
       const signature = JSON.stringify([
         main.effect,
         supports.map((s) => s.effect).sort(),
-        gear.map((p) => p.name),
+        gear.map((p) => p.raw),
+        secondary?.gem.effect,
+        secondary?.supports.map((s) => s.effect),
         path.ids,
       ]);
       if (signatures.has(signature)) continue;
@@ -686,12 +820,17 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
       candidates.push({
         name: main.name + " · " + focus + " " + (candidates.length + 1),
         main,
+        secondary,
         supports,
         gear,
         gemLevel,
         route: path,
         focus,
-        needs: [...gems, ...gear].map(({ name }, i, all) =>
+        needs: [
+          ...gems,
+          ...(secondary ? [secondary.gem, ...secondary.supports] : []),
+          ...gear,
+        ].map(({ name }, i, all) =>
           all.findIndex((g) => g.name === name) === i
             ? name
             : name + " (copy " + (i + 1) + ")",
@@ -707,7 +846,7 @@ export function generateBuilds(data: Catalogue, atlas: Atlas, b: Brief) {
                 "passive tree")),
         ),
       });
-      if (candidates.length === 12) break;
+      if (candidates.length === limit) break;
     }
     if (!candidates.length && step >= 2) break;
   }
@@ -788,6 +927,13 @@ export function buildXml(
     '<Skills activeSkillSet="1"><SkillSet id="1"><Skill enabled="true" set1="true" mainActiveSkill="1">',
     gem(c.main, c.gemLevel),
     ...c.supports.map((s) => gem(s, 1)),
+    ...(c.secondary
+      ? [
+          '</Skill><Skill enabled="true" set1="true" mainActiveSkill="1">',
+          gem(c.secondary.gem, c.secondary.level),
+          ...c.secondary.supports.map((s) => gem(s, 1)),
+        ]
+      : []),
     "</Skill></SkillSet></Skills>",
     '<Items activeItemSet="1">',
     ...c.gear.map(
@@ -818,7 +964,7 @@ export function generationJob(
     enemies.map((enemy) => ({
       name: c.name,
       scenario: encounters[enemy],
-      buttons: 1,
+      buttons: c.secondary ? 2 : 1,
       needs: c.needs,
       xml: buildXml(data, b, c, enemy),
     })),
@@ -829,7 +975,7 @@ export function generationJob(
     assumptions:
       "Generated from PoB2 " +
       data.revision.slice(0, 10) +
-      ". Single main skill, zero quality, default enemy configuration except boss type. Check item rolls, attribute and socket requirements, uptime, passives, resistances and costs before committing. No inventory or price assumptions.",
+      ". Zero gem quality, default enemy configuration except boss type. Check item rolls, attribute and socket requirements, uptime, passives, resistances and costs before committing. Gear and supports are theoretical. Verify conditional skills in game.",
     rows,
   });
   if (

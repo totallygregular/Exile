@@ -180,7 +180,14 @@ for i = 1, %d do
             effects:write(effect.grantedEffect.id, "\\n")
         end
         effects:close()
-        local cooldown = build.calcsTab.mainEnv.player.output.Cooldown
+        local output = build.calcsTab.mainEnv.player.output
+        local rate = output.CastRate or (output.MainHand and output.MainHand.CastRate)
+        if type(rate) == "number" and rate > 0 then
+            local fileRate = assert(io.open(file .. ".rate", "wb"))
+            fileRate:write(tostring(rate))
+            fileRate:close()
+        end
+        local cooldown = output.Cooldown
         if type(cooldown) == "number" and cooldown > 0 then
             local cd = assert(io.open(file .. ".cooldown", "wb"))
             cd:write(tostring(cooldown))
@@ -206,7 +213,11 @@ end
 
 def validate_generated(root, observed, effects):
     """Reject PoB fallbacks, disabled links, removed gear or a repaired tree."""
-    expected = [g.get("skillId") for g in root.findall("Skills/SkillSet/Skill/Gem")]
+    groups = root.findall("Skills/SkillSet/Skill")
+    selected = int(one(root, "Build").get("mainSocketGroup", "1")) - 1
+    if not 0 <= selected < len(groups):
+        raise ValueError("invalid selected skill")
+    expected = [g.get("skillId") for g in groups[selected].findall("Gem")]
     if (
         not expected
         or not effects
@@ -238,7 +249,7 @@ def validate_generated(root, observed, effects):
     for slot in root.findall("Items/ItemSet/Slot"):
         if slots.get(slot.get("name")) != slot.get("itemId"):
             raise ValueError("lost equipment")
-    gems = one(observed, "Skills/SkillSet").find("Skill")
+    saved = one(observed, "Skills/SkillSet").findall("Skill")
 
     def identity(group):
         return [
@@ -246,10 +257,9 @@ def validate_generated(root, observed, effects):
             for g in group.findall("Gem")
         ]
 
-    if (
-        gems is None
-        or gems.get("enabled") == "false"
-        or identity(gems) != identity(one(root, "Skills/SkillSet/Skill"))
+    if len(saved) < len(groups) or any(
+        g.get("enabled") == "false" or identity(g) != identity(src)
+        for g, src in zip(saved, groups)
     ):
         raise ValueError("gem group changed")
 
@@ -326,6 +336,13 @@ def measure(engine, folder, inputs, generated):
                     stats.append(
                         ET.Element("PlayerStat", stat="Cooldown", value=str(value))
                     )
+            rate = folder / f"{i}.rate"
+            if rate.is_file():
+                value = float(rate.read_text(encoding="ascii"))
+                if math.isfinite(value) and value > 0:
+                    stats.append(
+                        ET.Element("PlayerStat", stat="ActionRate", value=str(value))
+                    )
             effects = (folder / f"{i}.effects").read_text(encoding="utf8").splitlines()
             try:
                 validate_generated(root, calculated, effects)
@@ -335,13 +352,7 @@ def measure(engine, folder, inputs, generated):
         yield row, root, stats
 
 
-def package(recipe, engine, folder, destination):
-    version = (engine / "changelog.txt").read_text(encoding="utf-8-sig").splitlines()[0]
-    generated = (
-        recipe.get("format") == "exile-search/1"
-        and recipe.get("generatedBy") == "architect/1"
-    )
-    inputs = list(generate(recipe, folder))
+def run_batch(inputs, engine, destination, generated):
     rows = []
     for attempt in range(2):
         retry = []
@@ -364,6 +375,179 @@ def package(recipe, engine, folder, destination):
                 f"Recalculating {len(retry)} variants after reallocating attribute nodes."
             )
         inputs = retry
+    return rows
+
+
+def values(stats):
+    return {
+        s.get("stat"): float(s.get("value"))
+        for s in stats
+        if math.isfinite(float(s.get("value")))
+    }
+
+
+def objective(pair, focus):
+    """Only a usable, unchanged pair can guide the following round."""
+    if len(pair) != 2 or {r["scenario"] for r in pair} != {
+        "Normal enemy",
+        "Pinnacle boss",
+    }:
+        return None
+    setups = []
+    for row in pair:
+        xml = parse_xml(row["xml"].encode())
+        v = values(xml.findall("Build/PlayerStat"))
+        if (
+            any(v.get(a, 0) < v.get("Req" + a, 0) for a in ("Str", "Dex", "Int"))
+            or v.get("SpiritUnreserved", 0) < 0
+            or v.get("ManaUnreserved", 0) < v.get("ManaCost", 0)
+        ):
+            return None
+        setups.append([ET.tostring(one(xml, k)) for k in ("Tree", "Skills", "Items")])
+        if row["scenario"] == "Pinnacle boss":
+            boss = v
+    if setups[0] != setups[1]:
+        return None
+    hit = boss.get("TotalDPS", 0)
+    floor = min(
+        boss.get(k + "MaximumHitTaken", 0)
+        for k in ("Physical", "Lightning", "Cold", "Fire")
+    )
+    result = {
+        "Damage": hit,
+        "Defence": floor,
+        "Speed": boss.get("Speed", 0),
+        "Balanced": math.sqrt(max(0, hit * floor)),
+    }[focus]
+    return result if result > 0 and math.isfinite(result) else None
+
+
+def optimise(inputs, lab, engine, destination):
+    quotes, report = lab["quotes"], lab["report"]
+    rounds = lab["rounds"]
+    if rounds not in (0, 1, 2):
+        raise ValueError("Invalid round count")
+    pool = list(dict.fromkeys(row["name"] for row, _ in inputs))
+    remaining = min(12, len(pool))
+    scores = {}
+    history = []
+    rows = []
+    for turn in range(rounds + 1):
+        if not remaining:
+            break
+        # Keep budget for follow-ups. Diversify the first sweep across main skills.
+        count = math.ceil(remaining / (rounds + 1 - turn))
+        if not turn and len(pool) > 12:
+            count = (12, 8, 6)[rounds]
+        leaders = sorted(scores, key=scores.get, reverse=True)
+        by_main = {}
+        for name in leaders:
+            by_main.setdefault(quotes[name]["main"], name)
+        picked = {}
+        visits = {}
+
+        def preference(name, by_main=by_main, visits=visits):
+            q = quotes[name]
+            main = q["main"]
+            parent = by_main.get(main)
+            return (
+                visits.get(main, 0),
+                -scores.get(parent, 0),
+                bool(parent and q["focus"] == quotes[parent]["focus"]),
+                q["focus"] != report["focus"],
+            )
+
+        for _ in range(count):
+            name = min(pool, key=preference)
+            pool.remove(name)
+            main = quotes[name]["main"]
+            picked[name] = by_main.get(main)
+            visits[main] = visits.get(main, 0) + 1
+        batch = [item for item in inputs if item[0]["name"] in picked]
+        # Cross the leader's validated tree with the next locally priced gear and links.
+        # Keep the original route when it supplies a required keyword. Leave alternate
+        # rounds free to explore different routes.
+        inherited = set()
+        if turn == 1:
+            for row, root in batch:
+                name = row["name"]
+                parent = picked[name]
+                if not parent or name not in lab.get("flexTree", []):
+                    continue
+                leader = next(r for r in rows if r["name"] == parent)
+                tree = one(parse_xml(leader["xml"].encode()), "Tree")
+                previous = one(root, "Tree")
+                root.insert(list(root).index(previous), tree)
+                root.remove(previous)
+                inherited.add(name)
+        new = run_batch(batch, engine, destination, True)
+        for name, parent in picked.items():
+            pair = [row for row in new if row["name"] == name]
+            score = objective(pair, report["focus"])
+            if score is not None:
+                scores[name] = score
+            for row in pair:
+                info = {"quote": quotes[name], "round": turn, "report": report}
+                if parent:
+                    info["parent"] = parent
+                if name in inherited:
+                    info["inherited"] = True
+                if score is not None:
+                    info["score"] = score
+                row["lab"] = info
+        rows.extend(new)
+        remaining -= count
+        step = {"tested": count}
+        if scores:
+            winner = max(scores, key=scores.get)
+            step.update(winner=winner, score=scores[winner])
+        history.append(step)
+    report["history"] = history
+
+    # Reuse the final tree (including any attribute repair) and reselect group two.
+    other = []
+    for row in rows:
+        if row["scenario"] != "Pinnacle boss" or row["buttons"] != 2:
+            continue
+        root = parse_xml(row["xml"].encode())
+        build = one(root, "Build")
+        for stat in build.findall("PlayerStat"):
+            build.remove(stat)
+        build.set("mainSocketGroup", "2")
+        other.append((row, root))
+    if other:
+        keys = {
+            "TotalDPS",
+            "ManaCost",
+            "ManaUnreserved",
+            "ManaRegenRecovery",
+            "Speed",
+            "ActionRate",
+            "Cooldown",
+            "LifeCost",
+        }
+        with tempfile.TemporaryDirectory(
+            prefix="exile-", dir=destination.parent
+        ) as tmp:
+            for row, _, stats in measure(engine, Path(tmp), other, True):
+                row["lab"]["secondary"] = {
+                    k: v for k, v in values(stats).items() if k in keys
+                }
+    return rows
+
+
+def package(recipe, engine, folder, destination):
+    version = (engine / "changelog.txt").read_text(encoding="utf-8-sig").splitlines()[0]
+    generated = (
+        recipe.get("format") == "exile-search/1"
+        and recipe.get("generatedBy") == "architect/1"
+    )
+    inputs = list(generate(recipe, folder))
+    rows = (
+        optimise(inputs, recipe["lab"], engine, destination)
+        if generated and "lab" in recipe
+        else run_batch(inputs, engine, destination, generated)
+    )
     if not rows:
         raise ValueError(
             "No measurable variants remained. Check the skill, gear and PoB2 version."

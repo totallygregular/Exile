@@ -3,6 +3,7 @@
 The repository began empty. Keep private downloads, account databases and secrets outside this checkout.
 
 - [x] Inspect native PoEAPI.lua writer, ImportTab.lua, private response shape, PoB bridge and .build samples.
+- [x] Level 85 rare templates, automatic PoE2Scout snapshots with explicit price sources, feedback-guided PoB2 trials and two-skill boss timelines. Synthetic tests used the pinned PoB2 data and LuaJIT on Linux. Actual costs and conditional effects need player review.
 - [x] Opt-in PoB2 simulation worker, dedicated owner queue, level 85 comparison, cost snapshots, skill cadence and Build Lab preview. Local synthetic PoB2 tests used a Linux LuaJIT harness. Run the bundled Windows setup test on the target PC.
 - [x] Windows sync, local persistence, retry, backup and restore
 - [x] Supabase migration, private owner access, offline queue and conflict handling

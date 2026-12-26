@@ -175,7 +175,19 @@ export function SimulationPanel({
                 <p>
                   {j.spec.focus} · {j.spec.links} supports · {j.spec.points}{" "}
                   passives · {j.spec.ascPoints} ascendancy ·{" "}
-                  {j.spec.loadout === "Core" ? "Core gear" : "Unique kit"}
+                  {
+                    {
+                      Kit: "Unique kit",
+                      Core: "Core gear",
+                      Rare: "Starter rares",
+                      "Rare+": "Upgraded rares",
+                    }[j.spec.loadout]
+                  }
+                  {j.spec.secondary &&
+                    " · " +
+                      (j.spec.secondary === "auto"
+                        ? "Automatic pairing"
+                        : j.spec.secondary)}
                   {j.spec.exclude && " · Excluding " + j.spec.exclude}
                   {j.spec.budget !== "" &&
                     " · Cap " + j.spec.budget + " " + j.spec.unit}
@@ -324,10 +336,16 @@ function Board({
 }) {
   const detail = useRef<HTMLDivElement>(null),
     ranking = useRef<HTMLDivElement>(null);
-  const [sort, order] = useState<Metric>("bossHit");
+  const report = trials[0]?.lab?.report;
+  const [sort, order] = useState<Metric>(report ? "score" : "bossHit");
+  const [period, timing] = useState(4);
+  const dual = trials.some((t) => t.buttons === 2 && t.lab);
   const [pick, select] = useState("");
   const [pin, baseline] = useState("");
-  const all = useMemo(() => comparisons(trials, job.spec), [trials, job.spec]);
+  const all = useMemo(
+    () => comparisons(trials, job.spec, period),
+    [trials, job.spec, period],
+  );
   const rows = rank(all, sort);
   const valid = rows.filter((r) => !r.flags.length);
   const ranked = valid.filter((r) => r[sort] != null);
@@ -343,6 +361,83 @@ function Board({
           {skipped} skipped
         </span>
       </div>
+      {report && (
+        <div className="sim-report">
+          <strong>{report.focus} · optimisation</strong>
+          {report.history.map((step, i) => (
+            <div key={i} className="sim-round">
+              <small>
+                {i ? "Round " + i : "First pass"} · {step.tested} tested
+              </small>
+              <span>{step.winner ?? "No valid leader"}</span>
+              <strong>{fmt(step.score, 2)}</strong>
+            </div>
+          ))}
+          <small>
+            Best so far by{" "}
+            {
+              (
+                {
+                  Balanced:
+                    "geometric mean of boss hit DPS and weakest physical or elemental max hit",
+                  Damage: "boss hit DPS",
+                  Speed: "main skill uses per second",
+                  Defence: "weakest physical or elemental max hit",
+                } as Record<string, string>
+              )[report.focus]
+            }
+            . Each round uses previous scores to choose which builds to test
+            next.
+          </small>
+          <div
+            className={
+              ["fallback", "unavailable"].includes(report.state)
+                ? "sim-warn"
+                : "sim-good"
+            }
+          >
+            {report.state === "off"
+              ? "Market prices off"
+              : "PoE2Scout · " +
+                report.league +
+                " · " +
+                {
+                  cached: "cached",
+                  fresh: "refreshed",
+                  unavailable: "unavailable",
+                  fallback: "older snapshot",
+                }[report.state]}
+            {report.fetched &&
+              " · " + date(new Date(report.fetched * 1000).toISOString())}
+          </div>
+          {report.state !== "off" && report.unit !== "Exalted Orb" && (
+            <small>
+              {report.rate
+                ? "1 " +
+                  report.unit +
+                  " ≈ " +
+                  fmt(report.rate, 4) +
+                  " Exalted Orbs"
+                : "No conversion available for " + report.unit}
+            </small>
+          )}
+        </div>
+      )}
+      {dual && (
+        <label>
+          Second skill interval
+          <select
+            value={period}
+            onChange={(e) => timing(Number(e.target.value))}
+          >
+            {[2, 4, 6, 8].map((n) => (
+              <option key={n} value={n}>
+                Every {n}s · fill gaps on cooldown builds
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         Rank builds by
         <select
@@ -352,11 +447,15 @@ function Board({
             select("");
           }}
         >
-          {Object.entries(criteria).map(([id, label]) => (
-            <option value={id} key={id}>
-              {label}
-            </option>
-          ))}
+          {Object.entries(criteria)
+            .filter(([id]) =>
+              id === "score" ? !!report : id === "rotationHit" ? dual : true,
+            )
+            .map(([id, label]) => (
+              <option value={id} key={id}>
+                {label}
+              </option>
+            ))}
         </select>
       </label>
       <div
@@ -398,7 +497,7 @@ function Board({
               </span>
               {extra && (
                 <span className="sim-wide">
-                  {criteria[sort]} · {fmt(r[sort])}
+                  {criteria[sort]} · {fmt(r[sort], sort === "price" ? 4 : 2)}
                   {sort === "price" && " " + job.spec.unit}
                 </span>
               )}
@@ -453,8 +552,12 @@ function Board({
           positive hit DPS.
         </p>
         <p>
-          Prices are estimates entered with this brief on {date(job.created_at)}
-          . Missing prices stay unknown. These totals exclude unlisted expenses
+          {report
+            ? "Each build retains the prices used at simulation time. Matched uniques use exact item and base names. Ordinary gems use the price of an uncut gem of the required level. Rare costs are editable allowances."
+            : "Prices were entered with this brief on " +
+              date(job.created_at) +
+              "."}{" "}
+          Missing prices stay unknown. These totals exclude unlisted expenses
           such as refunds.
         </p>
         {Object.entries(job.spec.prices).map(([key, value]) => {
@@ -494,6 +597,15 @@ function Detail({
   const metrics: [string, (a: Comparison) => number | undefined][] = [
     ["Normal hit DPS", (a) => a.normalHit],
     ["Boss hit DPS", (a) => a.bossHit],
+    ...(t.buttons === 2
+      ? [
+          ["Rotation DPS · est.", (a: Comparison) => a.rotationHit] as [
+            string,
+            (a: Comparison) => number | undefined,
+          ],
+        ]
+      : []),
+    ["Free mana", (a) => a.boss?.stats.ManaUnreserved],
     ["Boss DoT DPS", (a) => a.boss?.stats.TotalDotDPS],
     ["Boss combined DPS", (a) => a.bossCombined],
     ["Life", (a) => a.boss?.stats.Life],
@@ -515,6 +627,13 @@ function Detail({
           </button>
         )}
       </div>
+      {t.lab && (
+        <small>
+          {t.lab.round ? "Refinement " + t.lab.round : "First pass"}
+          {t.lab.parent &&
+            (t.lab.inherited ? " · tree from " : " · followed ") + t.lab.parent}
+        </small>
+      )}
       {delta && <p>Changes versus {delta.name}</p>}
       <div className="sim-grid">
         {metrics.map(([title, get]) => {
@@ -552,6 +671,65 @@ function Detail({
           </small>
         )}
       </div>
+      {t.buttons === 2 && (
+        <div className="sim-report">
+          <strong>Boss rotation · 15 seconds</strong>
+          {r.rhythm ? (
+            <>
+              <p>
+                {r.rhythm.filler
+                  ? "Prioritise " +
+                    t.main +
+                    " and fill gaps with " +
+                    t.skills[1]?.[0]
+                  : "Open with " +
+                    t.skills[1]?.[0] +
+                    ", then use " +
+                    t.main +
+                    " between repeats."}
+              </p>
+              <div className="sim-events">
+                {r.rhythm.events.slice(0, 8).map(({ at, index }, i) => (
+                  <span key={i} className={index ? "alt" : ""}>
+                    <small>{fmt(at, 2)}s</small> {t.skills[index]?.[0]}
+                  </span>
+                ))}
+              </div>
+              <p>
+                {r.rhythm.counts
+                  .map((count, i) => count + " × " + t.skills[i]?.[0])
+                  .join(" · ")}{" "}
+                · {fmt(r.rhythm.waiting, 1)}s waiting between uses
+              </p>
+              <strong>
+                {fmt(r.rotationHit)} estimated hit DPS · {fmt(r.rhythm.solo)}{" "}
+                main only
+              </strong>
+              <details>
+                <summary>All actions and assumptions</summary>
+                <p>
+                  PoB2 measures each skill separately. This estimate divides hit
+                  DPS by uses per second and counts completed actions. Both
+                  skills share action time and mana, starting full with
+                  regeneration only. Cooldowns start on use. Conditional hits,
+                  charges, DoT stacking, movement and synergies need in-game
+                  checks.
+                </p>
+                {r.rhythm.events.map(({ at, index }, i) => (
+                  <div key={i}>
+                    {fmt(at, 2)}s · {t.skills[index]?.[0]}
+                  </div>
+                ))}
+              </details>
+            </>
+          ) : (
+            <p className="sim-warn">
+              No reliable two-skill estimate. Check the second skill, links,
+              resource costs and timing in PoB2.
+            </p>
+          )}
+        </div>
+      )}
       <div>
         <strong>Single-skill rhythm</strong>
         <p>
@@ -584,10 +762,48 @@ function Detail({
         <strong>
           {r.price == null
             ? "Cost unknown"
-            : "Estimated cost · " + fmt(r.price) + " " + unit}
+            : "Estimated cost · " + fmt(r.price, 4) + " " + unit}
         </strong>
-        <p>{t.skills[0]?.join(" → ")}</p>
-        <p>{t.gear.join(" · ")}</p>
+        {t.lab && (
+          <details>
+            <summary>Price breakdown · {unit}</summary>
+            {t.lab.quote.lines.map((line) => (
+              <div className="sim-price" key={line.name}>
+                <div>
+                  {line.name}
+                  <small>
+                    {
+                      {
+                        manual: "Manual",
+                        allowance: "Rare allowance",
+                        market: "PoE2Scout",
+                        unknown: "Unknown",
+                        uncut: "Uncut proxy",
+                      }[line.source]
+                    }
+                    {line.match && " · " + line.match}
+                  </small>
+                </div>
+                <span>{fmt(line.price, 5)}</span>
+              </div>
+            ))}
+            <small>
+              Prices are rounded for display. Any missing price leaves the total
+              unknown.
+            </small>
+          </details>
+        )}
+        {t.skills.map((group, i) => (
+          <p key={i}>{group.join(" → ")}</p>
+        ))}
+        <details>
+          <summary>Equipment and rolls · {t.gear.length} items</summary>
+          {t.modifiers?.map((g, i) => (
+            <p key={i}>
+              <strong>{g.name}</strong> · {g.text}
+            </p>
+          ))}
+        </details>
       </div>
       <button onClick={() => download("Architect-85.xml", t.xml)}>
         <ArrowDownToLine /> Save {r.boss ? "boss" : "normal"} PoB XML

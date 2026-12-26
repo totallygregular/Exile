@@ -13,7 +13,7 @@ from pathlib import Path
 
 import httpx
 
-from . import jobs
+from . import economy, jobs
 from . import store as s
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -111,6 +111,10 @@ def simulate(spec, engine):
     batch = json.loads(draft.stdout)
     if "error" in batch:
         raise SimulationError(ERRORS[batch["error"]])
+    if "offers" in batch:
+        economy.price_batch(batch)
+        if not batch["tried"]:
+            raise SimulationError(ERRORS["budget"])
     # Only the trusted, locally generated recipe reaches PoB. Isolate native crashes.
     with tempfile.TemporaryDirectory(prefix="architect-") as temp:
         recipe = Path(temp) / "local.xsearch"

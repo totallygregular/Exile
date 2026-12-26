@@ -134,3 +134,97 @@ test("single skill cadence respects cooldown, reports regen-only mana pressure a
     }),
   ).toEqual({ interval: 4, seconds: 5 });
 });
+
+test("rare tiers, a second group and market inputs are reconstructed locally", () => {
+  const upgrades = { ...b, loadout: "Rare+" as const, secondary: "auto" };
+  const drafts = generateBuilds(data, atlas, upgrades);
+  expect(drafts.length).toBeGreaterThan(1);
+  for (const c of drafts) {
+    expect(c.gear.length).toBe(9);
+    for (const g of c.gear) {
+      expect(g.raw).toContain("Rarity: RARE");
+      expect(g.raw).toContain("Item Level: 82");
+      const [, implicit, rest] = g.raw.split(/Implicits: (\d+)\n/);
+      const mods = rest.split("\n").slice(Number(implicit));
+      expect(mods.length).toBeLessThanOrEqual(5);
+      expect(mods.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(mods).size).toBe(mods.length);
+      expect(mods.join(" ")).not.toMatch(/\(\d+-\d+\)/);
+    }
+    expect(c.secondary?.gem.name).toBe("Sand Scour");
+    expect(
+      c.secondary?.supports.every(
+        (s) =>
+          !c.supports.some(
+            (t) =>
+              t.effect === s.effect ||
+              t.family.some((id) => s.family.includes(id)),
+          ),
+      ),
+    ).toBe(true);
+  }
+  const options = { rounds: 2, league: "Test League", rareAllowance: 12 };
+  const saved = makeSpec(
+    data.revision,
+    upgrades,
+    unit,
+    "2",
+    { [priceKey(unit, drafts[0].main.name)]: "0" },
+    drafts,
+    options,
+  );
+  const result = prepare(data, atlas, saved);
+  if (!("recipe" in result) || !result.offers)
+    throw Error("missing local offers");
+  expect(result.offers[0].needs[0]).toMatchObject({
+    manual: 0,
+    kind: "gem",
+    token: "Uncut Skill Gem (Level 19)",
+  });
+  expect(result.offers[0].needs.at(-1)?.kind).toBe("rare");
+  const row = JSON.parse(result.recipe).rows[0];
+  expect(row.xml.match(/<Skill enabled=/g)).toHaveLength(2);
+  expect(row.buttons).toBe(2);
+  expect(
+    jobSchema.safeParse({ ...saved, lab: { ...options, rounds: 3 } }).success,
+  ).toBe(false);
+  expect(
+    jobSchema.safeParse({
+      ...saved,
+      lab: { ...options, url: "https://example.org" },
+    }).success,
+  ).toBe(false);
+  expect(
+    generateBuilds(data, atlas, { ...upgrades, secondary: "Spark" }),
+  ).toHaveLength(0);
+});
+test("shared actions and mana limit completed hit damage and respect cooldowns", async () => {
+  const { rotation } = await import("./rotation");
+  const main = {
+    Speed: 0.25,
+    Cooldown: 4,
+    ActionRate: 2,
+    ManaCost: 10,
+    ManaUnreserved: 100,
+    ManaRegenRecovery: 25,
+    TotalDPS: 100,
+  };
+  const second = { Speed: 2, ManaCost: 5, TotalDPS: 50 };
+  const first = rotation(main, second)!;
+  expect(first.counts).toEqual([4, 26]);
+  expect(first.solo).toBeCloseTo(1600 / 15);
+  expect(first.dps).toBeCloseTo(2250 / 15);
+  expect(first.events.filter((e) => !e.index).map((e) => e.at)).toEqual([
+    0, 4, 8, 12,
+  ]);
+  expect(
+    rotation({ ...main, ManaUnreserved: 15, ManaRegenRecovery: 0 }, second)
+      ?.counts,
+  ).toEqual([1, 1]);
+  expect(rotation(main, { ...second, ManaCost: 101 })).toBeUndefined();
+  expect(rotation(main, { ...second, LifeCost: 2 })).toBeUndefined();
+  expect(rotation(main, {})).toBeUndefined();
+  const cast = { ...main, Speed: 2, Cooldown: 0 };
+  expect(rotation(cast, second, 4)?.counts).toEqual([26, 4]);
+  expect(rotation(cast, second, 8)?.counts).toEqual([28, 2]);
+});

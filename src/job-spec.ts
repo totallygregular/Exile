@@ -29,7 +29,15 @@ export const jobSchema = z.strictObject({
   points: z.number().int().min(0).max(108),
   ascPoints: z.number().int().min(0).max(8),
   focus: z.enum(["Balanced", "Speed", "Defence", "Damage"]),
-  loadout: z.enum(["Kit", "Core"]),
+  loadout: z.enum(["Kit", "Core", "Rare", "Rare+"]),
+  secondary: text.optional(),
+  lab: z
+    .strictObject({
+      rounds: z.number().int().min(0).max(2),
+      league: text,
+      rareAllowance: z.number().int().min(0).max(1000000),
+    })
+    .optional(),
   unit: text.min(1),
   budget: z.union([z.literal(""), quote]),
   prices: z.record(z.string().max(512), quote),
@@ -42,12 +50,14 @@ export function makeSpec(
   budget: string,
   prices: Edits,
   drafts?: Candidate[],
+  lab?: JobSpec["lab"],
 ): JobSpec {
   if (b.level !== 85 || b.loadout === "Reuse")
     throw Error(
       "Select level 85 and generated gear for automatic simulations.",
     );
   if (
+    !lab &&
     budget !== "" &&
     !drafts?.some((d) => priceOf(d, prices, unit, budget).eligible)
   )
@@ -90,6 +100,8 @@ export function makeSpec(
     unit,
     budget,
     prices: estimates,
+    lab,
+    secondary: b.secondary,
   });
   if (!parsed.success) throw Error("Check your brief, points and prices.");
   return parsed.data;
@@ -98,23 +110,74 @@ export function makeSpec(
 // The Windows runner rebuilds inputs from local data. No XML or gear travels to it.
 export function prepare(data: Catalogue, atlas: Atlas, raw: unknown) {
   const s = jobSchema.parse(raw);
-  if (s.revision !== data.revision) return { error: "revision" };
+  if (s.revision !== data.revision) return { tried: 0, error: "revision" };
   if (
     !Object.hasOwn(data.classes, s.base) ||
     (s.asc && !Object.hasOwn(data.classes[s.base].asc, s.asc)) ||
     (!s.asc && s.ascPoints) ||
     (s.main && !mainSkills(data, 85).some((g) => g.variant === s.main))
   )
-    return { error: "invalid" };
+    return { tried: 0, error: "invalid" };
   const b: Brief = { ...s, level: 85, carry: [] };
-  const all = generateBuilds(data, atlas, b);
-  if (!all.length) return { error: "empty" };
+  const all = generateBuilds(data, atlas, b, !!s.lab?.rounds);
+  if (!all.length) return { tried: 0, error: "empty" };
   const accepted = all.filter(
-    (d) => priceOf(d, s.prices, s.unit, s.budget).eligible,
+    (d) => !!s.lab || priceOf(d, s.prices, s.unit, s.budget).eligible,
   );
-  if (!accepted.length) return { error: "budget" };
+  if (!accepted.length) return { tried: 0, error: "budget" };
   return {
     recipe: generationJob(data, b, accepted, ["None", "Pinnacle"]),
-    tried: accepted.length,
+    ...(s.lab
+      ? {
+          options: {
+            ...s.lab,
+            cap: amount(s.budget),
+            unit: s.unit,
+            focus: s.focus,
+          },
+          offers: accepted.map((c) => {
+            const gems = [
+              { ...c.main, tier: c.gemLevel },
+              ...c.supports,
+              ...(c.secondary
+                ? [
+                    { ...c.secondary.gem, tier: c.secondary.level },
+                    ...c.secondary.supports,
+                  ]
+                : []),
+            ];
+            return {
+              name: c.name,
+              focus: c.focus,
+              main: c.main.name,
+              flexTree: !c.matches.some((m) => m.endsWith(" · passive tree")),
+              needs: c.needs.map((name, i) => {
+                const manual =
+                  amount(s.prices[priceKey(s.unit, name)]) ?? undefined;
+                if (i < gems.length) {
+                  const g = gems[i];
+                  const token =
+                    "isLineage" in g && g.isLineage
+                      ? g.name
+                      : "Uncut " +
+                        ("family" in g ? "Support" : "Skill") +
+                        " Gem (Level " +
+                        g.tier +
+                        ")";
+                  return { name, manual, token, kind: "gem" };
+                }
+                const item = c.gear[i - gems.length];
+                return {
+                  name,
+                  manual,
+                  token: item.name + " " + item.raw.split("\n")[2],
+                  kind: item.raw.startsWith("Rarity: RARE") ? "rare" : "unique",
+                };
+              }),
+            };
+          }),
+        }
+      : {}),
+    tried: Math.min(12, accepted.length),
   };
 }

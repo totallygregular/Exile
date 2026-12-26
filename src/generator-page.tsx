@@ -117,9 +117,12 @@ function Studio({
     include: "",
     exclude: "",
     focus: "Balanced",
-    loadout: "Kit",
+    loadout: "Rare",
     carry: [],
   });
+  const [rounds, refine] = useState(2);
+  const [market, sync] = useState(true);
+  const [allowance, estimate] = useState("20");
   const [seed, pick] = useState("");
   const [target, encounter] = useState<Enemy | "Both">("Both");
   const [results, show] = useState<Candidate[]>();
@@ -258,6 +261,11 @@ function Studio({
                           ? standard
                           : { ...starts, level: c.level }),
                         main: "",
+                        secondary: "",
+                        ...(e.target.value !== "85" &&
+                        b.loadout.startsWith("Rare")
+                          ? { loadout: "Kit" as const }
+                          : {}),
                       })
                     }
                   >
@@ -272,7 +280,14 @@ function Studio({
                 Main skill
                 <select
                   value={b.main}
-                  onChange={(e) => edit({ main: e.target.value })}
+                  onChange={(e) =>
+                    edit({
+                      main: e.target.value,
+                      ...(e.target.value === b.secondary
+                        ? { secondary: "" }
+                        : {}),
+                    })
+                  }
                 >
                   <option value="">
                     Automatic · {mains.length} possible skills
@@ -350,6 +365,14 @@ function Studio({
                     edit({ loadout: e.target.value as Brief["loadout"] })
                   }
                 >
+                  {b.level === 85 && (
+                    <>
+                      <option value="Rare">Starter rares · up to 4 mods</option>
+                      <option value="Rare+">
+                        Upgraded rares · up to 5 mods
+                      </option>
+                    </>
+                  )}
                   <option value="Kit">Build a unique gear set</option>
                   <option value="Core">Weapon and one unique</option>
                   <option value="Reuse" disabled={!trials.length}>
@@ -357,6 +380,35 @@ function Studio({
                   </option>
                 </select>
               </label>
+              {b.loadout.startsWith("Rare") && (
+                <small>
+                  Item level 82 · moderate rolls on real bases. Required uniques
+                  and unsupported slots can use uniques.
+                </small>
+              )}
+              <label>
+                Second skill
+                <select
+                  value={b.secondary ?? ""}
+                  onChange={(e) => edit({ secondary: e.target.value })}
+                >
+                  <option value="">Main skill only</option>
+                  <option value="auto">Automatic pairing</option>
+                  {mains
+                    .filter((m) => m.variant !== b.main)
+                    .map((m) => (
+                      <option value={m.variant} key={m.effect}>
+                        {m.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {!!b.secondary && (
+                <small>
+                  Uses the same weapon and attack or spell type. The companion
+                  checks both groups for a 15-second boss rotation.
+                </small>
+              )}
               {b.loadout === "Reuse" && (
                 <label>
                   Gear source
@@ -402,8 +454,8 @@ function Studio({
                 </label>
               </div>
               <small>
-                Check your quest points and sockets. The search uses one main
-                skill and no weapon swaps.
+                Check quest points and sockets. All skills use the first weapon
+                set.
               </small>
               <label>
                 Manual export encounter
@@ -445,10 +497,53 @@ function Studio({
                 </label>
               </div>
               <small>
-                Shared with Compare. A cap blocks unpriced drafts from export.
+                Manual exports use your prices only. Caps exclude unknown costs.
               </small>
               {b.level === 85 && b.loadout !== "Reuse" ? (
                 <>
+                  <div className="arch-pair">
+                    <label>
+                      Optimisation
+                      <select
+                        value={rounds}
+                        onChange={(e) => refine(Number(e.target.value))}
+                      >
+                        <option value={0}>One pass</option>
+                        <option value={1}>1 refinement</option>
+                        <option value={2}>2 refinements</option>
+                      </select>
+                    </label>
+                    {b.loadout.startsWith("Rare") && (
+                      <label>
+                        Exalts per rare
+                        <input
+                          type="number"
+                          min="0"
+                          max="1000000"
+                          step="1"
+                          value={allowance}
+                          onChange={(e) => estimate(e.target.value)}
+                        />
+                      </label>
+                    )}
+                  </div>
+                  <label className="sim-market">
+                    <input
+                      type="checkbox"
+                      checked={market}
+                      onChange={(e) => sync(e.target.checked)}
+                    />
+                    Automatic prices · PoE2Scout
+                  </label>
+                  <small>
+                    {market
+                      ? "Your PC refreshes public " +
+                        c.league +
+                        " prices on demand every 6 hours. Manual prices override matches."
+                      : "Manual prices only, plus any rare allowance in Exalted Orbs."}{" "}
+                    {b.loadout.startsWith("Rare") &&
+                      "The rare allowance is a guess per item. Set 0 to leave unpriced."}
+                  </small>
                   <button
                     className="primary"
                     disabled={queue.busy}
@@ -461,6 +556,13 @@ function Studio({
                           budget,
                           prices,
                           results,
+                          {
+                            rounds,
+                            league: market ? c.league : "",
+                            rareAllowance: b.loadout.startsWith("Rare")
+                              ? Number(allowance)
+                              : 0,
+                          },
                         ),
                       )
                     }
@@ -579,6 +681,14 @@ function Studio({
                     </button>
                   </div>
                   <div>{selected.main.description}</div>
+                  {selected.secondary && (
+                    <p>
+                      Second skill ·{" "}
+                      {[selected.secondary.gem, ...selected.secondary.supports]
+                        .map((g) => g.name)
+                        .join(" → ")}
+                    </p>
+                  )}
                   {!!selected.matches.length && (
                     <small>Matched {selected.matches.join(" / ")}</small>
                   )}
@@ -721,8 +831,9 @@ function Studio({
             <small>
               Tree 1.0 · PoB2 {data.revision.slice(0, 10)}. Includes item skills
               and manual variants for reference. Automatic searches use
-              direct-hit attack and spell gems, compatible supports and fixed
-              unique variants. No live prices or account changes.
+              direct-hit attack and spell gems, compatible supports, rare
+              templates and fixed unique variants. Only queued simulations fetch
+              market snapshots.
             </small>
           </div>
         </Panel>

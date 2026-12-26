@@ -25,3 +25,4 @@ playwright-report/
 *.log
 .ruff_cache/
 !public/architect-1_0.json
+!src/rare-pool.json

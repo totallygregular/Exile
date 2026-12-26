@@ -14,6 +14,10 @@ test("a brief survives reopening, can be cancelled and retried, and never includ
   await page
     .getByLabel("Required mechanics or names")
     .fill("Movement + poison");
+  await page
+    .getByRole("combobox", { name: "Second skill", exact: true })
+    .selectOption("auto");
+  await page.getByLabel("Exalts per rare").fill("15");
   const post = page.waitForRequest(
     (r) => r.method() === "POST" && r.url().endsWith("/api/jobs"),
   );
@@ -23,6 +27,9 @@ test("a brief survives reopening, can be cancelled and retried, and never includ
     points: 108,
     ascPoints: 8,
     include: "Movement + poison",
+    secondary: "auto",
+    loadout: "Rare",
+    lab: { rounds: 2, rareAllowance: 15 },
   });
   expect(JSON.stringify(entry.spec)).not.toMatch(
     /xml|carry|Vaelith|equipment/i,
@@ -114,4 +121,100 @@ test("worker results load automatically, compare different skills, pin a baselin
   await expect(page.getByRole("dialog").getByLabel("Plan name")).toHaveValue(
     "Spark · Spark",
   );
+});
+
+test("rare prices, optimisation rounds and shared boss actions survive a saved run", async ({
+  page,
+}) => {
+  const needs = ["Spark", "Arc", "Gale Crown"];
+  const rows = ["Normal enemy", "Pinnacle boss"].map((scenario) => ({
+    name: "Test pair",
+    scenario,
+    buttons: 2,
+    needs,
+    lab: {
+      round: 1,
+      parent: "Seed",
+      score: 200,
+      inherited: true,
+      report: {
+        state: "fallback",
+        league: "League",
+        focus: "Damage",
+        unit: "Divine Orb",
+        rate: 200,
+        fetched: 1700000000,
+        history: [
+          { tested: 1, score: 100, winner: "Seed" },
+          { tested: 1, score: 200, winner: "Test pair" },
+        ],
+      },
+      quote: {
+        main: "Spark",
+        focus: "Damage",
+        total: 0.12,
+        lines: [
+          { name: "Gale Crown", source: "allowance", price: 0.1 },
+          {
+            name: "Spark",
+            source: "uncut",
+            price: 0.02,
+            match: "Uncut Skill Gem (Level 19)",
+          },
+          { name: "Arc", source: "manual", price: 0 },
+        ],
+      },
+      secondary: { TotalDPS: 400, Speed: 1, ManaCost: 10 },
+    },
+    xml: '<PathOfBuilding2><Build level="85" className="Sorceress" ascendClassName="Stormweaver" mainSocketGroup="1"><PlayerStat stat="TotalDPS" value="200"/><PlayerStat stat="Speed" value="1"/><PlayerStat stat="ManaCost" value="10"/><PlayerStat stat="ManaUnreserved" value="150"/><PlayerStat stat="ManaRegenRecovery" value="10"/></Build><Tree><Spec treeVersion="1_0" nodes="1"/></Tree><Skills><Skill><Gem nameSpec="Spark"/></Skill><Skill><Gem nameSpec="Arc"/></Skill></Skills></PathOfBuilding2>',
+  }));
+  const raw =
+    "XARCH1:" +
+    deflateSync(
+      JSON.stringify({ rows, engine: "Fixture", assumptions: "Test" }),
+    ).toString("base64");
+  await page.route("**/api/jobs**", (route) =>
+    route.fulfill({
+      json: route.request().url().includes("?")
+        ? [
+            {
+              id: "lab",
+              status: "complete",
+              tried: 2,
+              created_at: new Date().toISOString(),
+              updated_at: new Date().toISOString(),
+              spec: {
+                base: "Sorceress",
+                asc: "Stormweaver",
+                unit: "Divine Orb",
+                focus: "Damage",
+                revision: "0".repeat(40),
+                budget: "1",
+                prices: {},
+                links: 4,
+                points: 108,
+                ascPoints: 8,
+                loadout: "Rare",
+                secondary: "auto",
+              },
+            },
+          ]
+        : raw,
+    }),
+  );
+  await open(page);
+  await expect(page.getByText("1 ranked")).toBeVisible();
+  await expect(page.locator(".sim-panel")).toContainText("older snapshot");
+  await expect(page.locator(".sim-detail")).toContainText("tree from Seed");
+  await expect(page.locator(".sim-detail")).toContainText("11 × Spark");
+  await page.getByLabel("Rank builds by").selectOption("rotationHit");
+  await page.getByLabel("Second skill interval").selectOption("8");
+  await expect(page.locator(".sim-detail")).toContainText("13 × Spark");
+  await expect(page.locator(".sim-detail")).toContainText("0.12 Divine Orb");
+  await page.getByText("Price breakdown", { exact: false }).click();
+  await expect(page.getByText("Rare allowance", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 850 });
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
 });
