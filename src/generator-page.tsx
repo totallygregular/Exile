@@ -11,7 +11,7 @@ import { priceKey, type Edits, type Filters, type Trial } from "./architect";
 import { loadout } from "./changes";
 import { character, download, orbs, type Snap } from "./domain";
 import { SimulationPanel, useQueue } from "./simulation-page";
-import { makeSpec } from "./job-spec";
+import { makeSpec, type Goals } from "./job-spec";
 import { Panel } from "./ui";
 import { useAtlas } from "./passive-map";
 import { plain, type Atlas } from "./tree-model";
@@ -21,6 +21,8 @@ import {
   generationJob,
   isSupport,
   mainSkills,
+  choicesFor,
+  weaponFilter,
   priceOf,
   wearable,
   type Brief,
@@ -120,6 +122,10 @@ function Studio({
     loadout: "Rare",
     carry: [],
   });
+  const [dps, minDps] = useState("");
+  const [ehp, minEhp] = useState("");
+  const [capped, cap] = useState(false);
+  const [basis, measure] = useState<Goals["basis"]>("combined");
   const [rounds, refine] = useState(2);
   const [market, sync] = useState(true);
   const [allowance, estimate] = useState("20");
@@ -131,6 +137,11 @@ function Studio({
   const [active, select] = useState(0);
   const [query, lookup] = useState("");
   const mains = useMemo(() => mainSkills(data, b.level), [data, b.level]);
+  const weapons = weaponFilter(b);
+  const allowedMains = weapons.restricted
+    ? mains.filter((g) => choicesFor(g).some(weapons.accepts))
+    : mains;
+  const mismatch = !!b.main && !allowedMains.some((g) => g.variant === b.main);
   const supportCount = data.gems.filter(isSupport).length;
   const enemies: Enemy[] = target === "Both" ? ["None", "Pinnacle"] : [target];
   const priceFor = (v: Candidate) => priceOf(v, prices, unit, budget);
@@ -213,7 +224,7 @@ function Studio({
         name: g.name,
         kind: g.kind,
         text: g.description,
-        main: mains.includes(g as (typeof mains)[number]) ? g.variant : "",
+        main: mains.some((m) => m.variant === g.variant) ? g.variant : "",
       })),
       ...data.uniques.map((g) => ({
         name: g.name,
@@ -290,13 +301,17 @@ function Studio({
                   }
                 >
                   <option value="">
-                    Automatic · {mains.length} possible skills
+                    Automatic · {allowedMains.length} possible skills
                   </option>
-                  {mains.map((m) => (
-                    <option value={m.variant} key={m.effect}>
-                      {m.name}
-                    </option>
-                  ))}
+                  {mains
+                    .filter(
+                      (m) => m.variant === b.main || allowedMains.includes(m),
+                    )
+                    .map((m) => (
+                      <option value={m.variant} key={m.effect}>
+                        {m.name}
+                      </option>
+                    ))}
                 </select>
               </label>
               <label>
@@ -308,8 +323,18 @@ function Studio({
                   onChange={(e) => edit({ include: e.target.value })}
                 />
               </label>
+              {weapons.restricted && (
+                <small className={mismatch ? "sim-warn" : "sim-good"}>
+                  {mismatch
+                    ? "Main skill conflicts with the weapon requirement. Choose Automatic or a compatible skill."
+                    : "Weapon filter active · " +
+                      allowedMains.length +
+                      " compatible main skills. Descriptions alone cannot qualify."}
+                </small>
+              )}
               <div className="arch-tags">
                 {[
+                  "Crossbow",
                   "Movement + poison",
                   "Projectile + chain",
                   "Lightning + cold",
@@ -501,6 +526,87 @@ function Studio({
               </small>
               {b.level === 85 && b.loadout !== "Reuse" ? (
                 <>
+                  <fieldset className="sim-targets stack">
+                    <legend>Level 85 targets</legend>
+                    <label>
+                      Boss DPS metric
+                      <select
+                        value={basis}
+                        onChange={(e) =>
+                          measure(e.target.value as Goals["basis"])
+                        }
+                      >
+                        <option value="combined">Main combined DPS</option>
+                        <option value="hit">Hit DPS only</option>
+                        <option value="sustained">
+                          15s sustained · estimate
+                        </option>
+                      </select>
+                    </label>
+                    <div className="arch-pair">
+                      <label>
+                        Minimum boss DPS
+                        <input
+                          type="number"
+                          placeholder="Any"
+                          min={0}
+                          max={1000000000}
+                          value={dps}
+                          onChange={(e) => minDps(e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        Minimum effective HP
+                        <input
+                          type="number"
+                          placeholder="Any"
+                          min={0}
+                          max={1000000000}
+                          value={ehp}
+                          onChange={(e) => minEhp(e.target.value)}
+                        />
+                      </label>
+                    </div>
+                    <label className="sim-market">
+                      <input
+                        type="checkbox"
+                        checked={capped}
+                        onChange={(e) => cap(e.target.checked)}
+                      />
+                      Require capped elemental resistances
+                    </label>
+                    <div className="tc-line">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          minDps("80000");
+                          minEhp("4000");
+                          cap(true);
+                        }}
+                      >
+                        80k DPS · 4k EHP · caps
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => {
+                          minDps("");
+                          minEhp("");
+                          cap(false);
+                        }}
+                      >
+                        Clear targets
+                      </button>
+                    </div>
+                    <small>
+                      Only builds meeting every target can win. Effective HP
+                      uses PoB2’s boss damage mix.{" "}
+                      {basis === "sustained"
+                        ? "Sustained scales the main skill by available mana over 15 seconds. "
+                        : ""}
+                      Extra hits and triggers stay separate.
+                    </small>
+                  </fieldset>
                   <div className="arch-pair">
                     <label>
                       Optimisation
@@ -546,7 +652,7 @@ function Studio({
                   </small>
                   <button
                     className="primary"
-                    disabled={queue.busy}
+                    disabled={queue.busy || mismatch}
                     onClick={() =>
                       void queue.submit(() =>
                         makeSpec(
@@ -558,6 +664,12 @@ function Studio({
                           results,
                           {
                             rounds,
+                            goals: {
+                              dps: Number(dps),
+                              ehp: Number(ehp),
+                              capped,
+                              basis,
+                            },
                             league: market ? c.league : "",
                             rareAllowance: b.loadout.startsWith("Rare")
                               ? Number(allowance)

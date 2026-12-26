@@ -24,9 +24,12 @@ function skill(stats: Stats) {
   )
     return;
   return {
-    duration: 1 / ActionRate,
+    duration: 1 / (stats.ReloadTime ? Speed : ActionRate),
     cooldown: Math.max(Cooldown, 1 / Speed),
-    cost: ManaCost,
+    cost:
+      stats.ReloadTime && stats.ManaPerSecondCost != null
+        ? stats.ManaPerSecondCost / Speed
+        : ManaCost,
     hit: TotalDPS / Speed,
   };
 }

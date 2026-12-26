@@ -13,6 +13,7 @@ import {
   type Comparison,
 } from "./benchmark";
 import { Panel, useApp } from "./ui";
+import { DamagePanel } from "./damage-panel";
 import "./simulations.css";
 
 const fmt = (value?: number, digits = 0) =>
@@ -346,7 +347,25 @@ function Board({
     () => comparisons(trials, job.spec, period),
     [trials, job.spec, period],
   );
-  const rows = rank(all, sort);
+  const goals = job.spec.lab?.goals;
+  const basis = goals?.basis ?? "hit";
+  const metric = (
+    {
+      hit: "boss hit DPS",
+      combined: "boss combined DPS",
+      sustained: "15s sustained boss DPS",
+    } as const
+  )[basis];
+  const targets =
+    goals &&
+    [
+      goals.dps && fmt(goals.dps) + " " + metric,
+      goals.ehp && fmt(goals.ehp) + " effective HP",
+      goals.capped && "capped elemental resistances",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  const rows = rank(all, sort, basis);
   const valid = rows.filter((r) => !r.flags.length);
   const ranked = valid.filter((r) => r[sort] != null);
   const selected = rows.find((r) => r.name === pick) ?? rows[0];
@@ -361,6 +380,22 @@ function Board({
           {skipped} skipped
         </span>
       </div>
+      {targets && (
+        <div className="sim-report">
+          <strong className={valid.length ? "sim-good" : "sim-warn"}>
+            {valid.length
+              ? valid.length + " met all targets"
+              : "No build met all targets"}
+          </strong>
+          <span>{targets}</span>
+          {!valid.length && (
+            <small>
+              No winner. Inspect the results below to see which targets or setup
+              checks failed.
+            </small>
+          )}
+        </div>
+      )}
       {report && (
         <div className="sim-report">
           <strong>{report.focus} · optimisation</strong>
@@ -379,8 +414,10 @@ function Board({
               (
                 {
                   Balanced:
-                    "geometric mean of boss hit DPS and weakest physical or elemental max hit",
-                  Damage: "boss hit DPS",
+                    "geometric mean of " +
+                    metric +
+                    " and weakest physical or elemental max hit",
+                  Damage: metric,
                   Speed: "main skill uses per second",
                   Defence: "weakest physical or elemental max hit",
                 } as Record<string, string>
@@ -495,7 +532,14 @@ function Board({
                 <small>Phys max hit</small>
                 {fmt(r.physical)}
               </span>
-              {extra && (
+              {goals && (
+                <span className="sim-wide">
+                  {r.sample.lab?.quote.weapon &&
+                    r.sample.lab.quote.weapon + " · "}
+                  {fmt(r.boss?.lab?.rates?.[basis])} {metric} · {fmt(r.ehp)} EHP
+                </span>
+              )}
+              {extra && r[sort] != null && (
                 <span className="sim-wide">
                   {criteria[sort]} · {fmt(r[sort], sort === "price" ? 4 : 2)}
                   {sort === "price" && " " + job.spec.unit}
@@ -544,8 +588,11 @@ function Board({
           {job.spec.revision.slice(0, 10)}
         </p>
         <p>
-          Hit DPS uses PoB2 TotalDPS. Combined DPS uses PoB2’s separate
-          estimate, including the effects it models. Overlaps, uptime,
+          Normal and boss refer to enemy presets. Hit DPS uses the selected
+          part’s PoB2 TotalDPS. Combined DPS uses PoB2’s CombinedDPS for that
+          profile. When PoB2 reports an average per use, new runs use hit DPS
+          plus damage over time. Sustained DPS scales that combined rate by
+          starting mana and recovery over 15 seconds. Overlaps, uptime,
           positioning, setup skills and conditional effects can change the
           outcome. Defences use the pinnacle configuration. A dash means no
           measurement. Skipped encounters failed validation or produced no
@@ -608,6 +655,8 @@ function Detail({
     ["Free mana", (a) => a.boss?.stats.ManaUnreserved],
     ["Boss DoT DPS", (a) => a.boss?.stats.TotalDotDPS],
     ["Boss combined DPS", (a) => a.bossCombined],
+    ["15s sustained · est.", (a) => a.sustained],
+    ["Effective HP", (a) => a.ehp],
     ["Life", (a) => a.boss?.stats.Life],
     ["Energy shield", (a) => a.boss?.stats.EnergyShield],
     ["Armour", (a) => a.boss?.stats.Armour],
@@ -629,6 +678,7 @@ function Detail({
       </div>
       {t.lab && (
         <small>
+          {t.lab.quote.weapon && t.lab.quote.weapon + " · "}
           {t.lab.round ? "Refinement " + t.lab.round : "First pass"}
           {t.lab.parent &&
             (t.lab.inherited ? " · tree from " : " · followed ") + t.lab.parent}
@@ -671,6 +721,7 @@ function Detail({
           </small>
         )}
       </div>
+      {r.boss && <DamagePanel key={r.boss.id} trial={r.boss} />}
       {t.buttons === 2 && (
         <div className="sim-report">
           <strong>Boss rotation · 15 seconds</strong>

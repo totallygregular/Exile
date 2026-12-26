@@ -6,6 +6,21 @@ Open **Architect** at [poe.gregular.org](https://poe.gregular.org/) or in the Wi
 
 Open **Architect → Generate**, choose a main skill or leave it on Automatic, and enter a brief such as `Movement + poison`. Press **Simulate at 85**. This submits one request. You can close the tab or turn off the phone. On return, choose the same league and character and open **Recent simulations**. You can queue a brief while the companion is offline. The website needs a connection to submit it.
 
+### Weapon requirements and damage targets
+
+Select a character with the intended ascendancy, leave the main skill on Automatic and try `Crossbow`. Weapon family terms in the required and excluded fields check the skill’s compatible weapons and the equipped base. Use `+` between requirements, for example `Crossbow + Lightning`. The ammunition gem stays in the build. The worker verifies its specific firing effect, every expected support and the original weapon. Earlier results without weapon evidence need a fresh run.
+
+**Level 85 targets** starts with no minimums. Choose the damage metric, enter a minimum pinnacle DPS and effective HP, or use the 80k / 4k preset. Capped elemental resistances require at least 75% and no remaining gap to the character’s cap on fire, cold and lightning. Effective HP uses PoB2’s boss damage mix. Check individual maximum hits as well. If no valid build clears every target, the table shows the failed checks. Near misses can guide refinement without winning.
+
+| Metric | What it measures |
+| --- | --- |
+| Normal or boss hit DPS | PoB2 TotalDPS of the selected main part against the named enemy. A hit rate is distinct from average damage per use. |
+| Boss combined DPS | The main profile’s CombinedDPS, including effects PoB2 models there. If PoB2 reports an average per activation, Exile uses hit DPS plus total DoT DPS. |
+| 15s sustained | Combined DPS scaled by the fraction of 15 seconds of mana costs covered by starting mana and regeneration, capped at 100%. Uses the reported cost rate for ammunition. Missing recovery or unsupported life costs can leave this unknown. |
+| Rotation hit DPS | Completed hits from two separately measured skills sharing time and mana. |
+
+**Pinnacle boss** in the selected result lists up to eight measured profiles of the main gem. Use the sliders to estimate projectile overlap, secondary connections, trigger frequency and uptime. Additional effects start at zero. Conditional variants such as armour break replace the main profile. An extra projectile adds one average hit per use, a secondary uses a fraction of its own DPS, and a trigger adds average hit damage per activation. The strongest contributing DoT profile counts once. Activity and main mana supply limit the total. Ailments are already included in total DoT. These assumptions stay in the panel and cannot qualify a build for a target. Check overlap, charge or ammo swaps, cooldowns, trigger conditions, extra costs and actual uptime in game.
+
 ### Gear, prices and refinement
 
 **Starter rares** and **Upgraded rares** use item level 82 bases with up to four or five explicit modifiers respectively. The pool checks the pinned PoB2 spawn weights, affix level, group exclusions, three-prefix and three-suffix limits. It samples moderate rolls. Required uniques and fallback uniques can still appear. Check **Equipment and rolls** for the actual inputs. You may need to craft or substitute similar gear.
@@ -18,9 +33,9 @@ Open **Architect → Generate**, choose a main skill or leave it on Automatic, a
 
 **Optimisation** tests up to 12 builds in total. With refinements enabled the PC can prepare up to 48 alternatives across eight main skills before selecting trials. The first pass explores different mains. The next pass prioritises the highest valid scores and tries new gear and supports with the leader’s tree when the brief permits. A second refinement explores additional routes. Each setup is tested against both enemies. Where possible, the calculator adjusts existing attribute choices and measures again. This is a bounded search with no guarantee that a later round improves the result.
 
-Damage ranks pinnacle main-hit DPS. Speed ranks main uses per second. Defence uses the lowest physical, fire, cold or lightning maximum hit. Balanced uses the geometric mean of damage and defence. Compare chaos separately. Change the ranking or pin a baseline to see the trade-offs.
+Damage uses the selected pinnacle metric. New runs default to combined DPS. Older briefs without a metric use hit DPS. Speed ranks main uses per second. Defence uses the lowest physical, fire, cold or lightning maximum hit. Balanced uses the geometric mean of damage and defence. Compare chaos separately. Change the ranking or pin a baseline to see the trade-offs.
 
-**Second skill** accepts an automatic pairing or a specific hit skill of the same attack or spell type using the same weapon. The worker reselects that group in PoB2 for a separate boss measurement. The 15-second estimate shares action time, mana and regeneration across both skills. It prioritises a cooldown main with a filler, or opens with the second skill and tries to repeat it on the selected interval. Compare completed hits with the same window using the main alone. Check the timeline, required stances, charge generation, channel duration, hit overlap, conditional effects and DoT uptime in game. The estimate uses PoB2 hit DPS divided by uses per second. It cannot model every interaction.
+**Second skill** accepts an automatic pairing or a specific hit skill of the same attack or spell type using the same weapon. The worker reselects that group in PoB2 for a separate boss measurement. The 15-second estimate shares action time, mana and regeneration across both skills. Crossbow shots use a mean rate and mana cost across reloads. It prioritises a cooldown main with a filler, or opens with the second skill and tries to repeat it on the selected interval. Compare completed hits with the same window using the main alone. Check the timeline, required stances, charge generation, channel duration, hit overlap, conditional effects and DoT uptime in game. The estimate uses PoB2 hit DPS divided by uses per second. It cannot model every interaction.
 
 ### Enable once on Windows
 
@@ -83,7 +98,7 @@ A browser worker samples up to 16 promising main skills, tries alternative links
 
 For generated batches the calculator checks PoB's selected main, active support effects, gem levels, item slots, tree and attribute choices. It skips changed loadouts and nonpositive main-hit results, reports skips by number and stops if nothing remains. It can redistribute existing +5 attribute choices toward shortfalls once and recalculates every adjusted draft. Remaining reported requirement failures are visible in Compare. Main-skill TotalDPS can miss secondary effects and sustained damage over time. Check the detailed PoB breakdown for these.
 
-To rebuild the catalogue, use a clean checkout of the pinned upstream revision. Run `uv run python scripts/catalogue.py PATH_TO_POB2_SRC` and `uv run python scripts/rare_pool.py PATH_TO_POB2_SRC` from Exile, passing its upstream `src` directory. The importer verifies the combined input digest and parses public data as text. Keep the map and gem lookup on the same revision when updating the data. See the [data notice](public/passive-map-license.txt).
+To rebuild the catalogue, use a clean checkout of the pinned upstream revision. Run `uv run python scripts/catalogue.py PATH_TO_POB2_SRC`, `uv run python scripts/ammunition.py PATH_TO_POB2_SRC` and `uv run python scripts/rare_pool.py PATH_TO_POB2_SRC` from Exile, passing its upstream `src` directory. The importer verifies the combined input digest and parses public data as text. Keep the map and gem lookup on the same revision when updating the data. See the [data notice](public/passive-map-license.txt).
 
 ## Compare a build
 

@@ -4,7 +4,22 @@ import { pobGemName } from "./gems";
 import { inflate, pobDocument, type Character, type Plan } from "./domain";
 
 const name = z.string().trim().min(1).max(350);
+const part = z.object({
+  kind: z.enum(["primary", "part", "linked", "trigger"]),
+  effect: name,
+  label: name,
+  stats: z.record(z.string().max(64), z.number()),
+});
+export type SkillPart = z.infer<typeof part>;
 const lab = z.object({
+  misses: z.array(name).max(8).optional(),
+  rates: z
+    .object({
+      hit: z.number(),
+      combined: z.number(),
+      sustained: z.number().optional(),
+    })
+    .optional(),
   round: z.number().int().min(0).max(2),
   parent: name.optional(),
   inherited: z.boolean().optional(),
@@ -27,6 +42,7 @@ const lab = z.object({
       .max(3),
   }),
   quote: z.object({
+    weapon: name.optional(),
     main: name,
     focus: name,
     total: z.number().nonnegative().optional(),
@@ -51,6 +67,7 @@ const schema = z.object({
       z.object({
         name,
         scenario: name,
+        parts: z.array(part).max(8).optional(),
         lab: lab.optional(),
         xml: z.string().min(1).max(1500000).regex(/^\s*</),
         buttons: z.number().int().positive().max(100).nullable(),

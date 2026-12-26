@@ -2,7 +2,7 @@ import { rotation } from "./rotation";
 import type { Trial } from "./architect";
 import type { JobSpec } from "./job-spec";
 import { amount, priceKey } from "./generator-utils";
-import { encounters } from "./generator";
+import { encounters, weaponFilter } from "./generator";
 
 function weakest(t: Trial) {
   const values = ["Fire", "Cold", "Lightning"].map(
@@ -59,6 +59,30 @@ export function comparisons(trials: Trial[], spec: JobSpec, period = 4) {
     const price = cost(sample, spec);
     if (spec.budget !== "" && (price == null || price > Number(spec.budget)))
       flags.add("Budget not verified");
+    const goals = spec.lab?.goals;
+    const rates = b?.lab?.rates;
+    const caps = ["Fire", "Cold", "Lightning"];
+    if (spec.include || spec.exclude) {
+      const filter = weaponFilter(spec);
+      const kind = sample.lab?.quote.weapon;
+      if (filter.restricted && (!kind || !filter.accepts(kind)))
+        flags.add(kind ? "Wrong weapon" : "Unverified weapon · rerun brief");
+    }
+    for (const miss of b?.lab?.misses ?? []) flags.add(miss);
+    if (goals) {
+      if (goals.dps && (rates?.[goals.basis] ?? -1) < goals.dps)
+        flags.add("Boss DPS");
+      if (goals.ehp && (b?.stats.TotalEHP ?? -1) < goals.ehp)
+        flags.add("Effective HP");
+      if (goals.capped)
+        for (const k of caps) {
+          if (
+            (b?.stats[k + "Resist"] ?? -1) < 75 ||
+            b?.stats["Missing" + k + "Resist"] !== 0
+          )
+            flags.add(k + " resistance");
+        }
+    }
     const rhythm = b?.lab?.secondary
       ? rotation(b.stats, b.lab.secondary, period)
       : undefined;
@@ -74,7 +98,11 @@ export function comparisons(trials: Trial[], spec: JobSpec, period = 4) {
       price,
       normalHit: n?.stats.TotalDPS,
       bossHit: b?.stats.TotalDPS,
-      bossCombined: b?.stats.CombinedDPS,
+      bossCombined:
+        rates?.combined ??
+        (b?.stats.AverageOnly ? undefined : b?.stats.CombinedDPS),
+      sustained: rates?.sustained,
+      ehp: b?.stats.TotalEHP,
       physical: b?.stats.PhysicalMaximumHitTaken,
       elemental: b && weakest(b),
       chaos: b?.stats.ChaosMaximumHitTaken,
@@ -88,17 +116,28 @@ export const criteria = {
   bossHit: "Pinnacle hit DPS",
   normalHit: "Normal hit DPS",
   bossCombined: "Pinnacle combined DPS",
+  sustained: "15s sustained DPS · estimate",
+  ehp: "Effective HP",
   physical: "Physical max hit",
   elemental: "Weakest elemental max hit",
   chaos: "Chaos max hit",
   price: "Lowest known cost",
 };
 export type Metric = keyof typeof criteria;
-export function rank(rows: Comparison[], metric: Metric) {
+export function rank(
+  rows: Comparison[],
+  metric: Metric,
+  basis: "hit" | "combined" | "sustained" = "hit",
+) {
   return [...rows].sort((a, b) => {
     if (!!a.flags.length !== !!b.flags.length) return a.flags.length ? 1 : -1;
     const x = a[metric],
       y = b[metric];
+    if (metric === "score" && x == null && y == null)
+      return (
+        (b.boss?.lab?.rates?.[basis] ?? -1) -
+        (a.boss?.lab?.rates?.[basis] ?? -1)
+      );
     if (x == null || y == null) return Number(x == null) - Number(y == null);
     return metric === "price" ? x - y : y - x;
   });

@@ -153,6 +153,15 @@ def test_feedback_selects_leaders_crosses_trees_and_keeps_baselines(monkeypatch)
         return rows
 
     monkeypatch.setattr(architect, "run_batch", measure)
+    strict = {**deepcopy(lab), "goals": {"dps": 80000, "basis": "combined"}}
+    near = architect.optimise(deepcopy(inputs), strict, None, None)
+    assert len(near) == 24
+    assert all("winner" not in step for step in strict["report"]["history"])
+    assert all(
+        "score" not in row["lab"] and row["lab"]["misses"] == ["Boss DPS"]
+        for row in near
+    )
+    assert any(row["lab"].get("parent") for row in near)
     rows = architect.optimise(inputs, lab, None, None)
     assert len(rows) == 24
     assert [step["tested"] for step in lab["report"]["history"]] == [6, 3, 3]
@@ -175,3 +184,72 @@ def test_reevaluating_second_group_requires_its_effects_and_preserves_first():
     saved.find("Skills/SkillSet/Skill/Gem").set("skillId", "Other")
     with pytest.raises(ValueError):
         architect.validate_generated(root, saved, ["Second", "Link"])
+
+
+def test_ammunition_requires_the_corresponding_shot_and_every_link():
+    load = "HighVelocityRoundsAmmoPlayer"
+    fire = "HighVelocityRoundsPlayer"
+    root = ET.fromstring(
+        f'<PathOfBuilding2><Build/><Tree><Spec/></Tree><Skills><SkillSet><Skill><Gem skillId="{load}"/><Gem skillId="Link"/></Skill></SkillSet></Skills></PathOfBuilding2>'
+    )
+    architect.validate_generated(root, deepcopy(root), [fire, "Link"])
+    for effects in [
+        [load, "Link"],
+        ["ExplosiveShotPlayer", "Link"],
+        [fire],
+        ["DefaultAttack", fire, "Link"],
+    ]:
+        with pytest.raises(ValueError):
+            architect.validate_generated(root, deepcopy(root), effects)
+
+
+def test_average_is_not_dps_and_sustain_uses_the_ammo_reload_cost_rate():
+    stats = {
+        "TotalDPS": 100,
+        "TotalDotDPS": 20,
+        "CombinedDPS": 40,
+        "AverageOnly": 1,
+        "Speed": 4,
+        "ManaCost": 50,
+        "ManaPerSecondCost": 20,
+        "ManaUnreserved": 75,
+        "ManaRegenRecovery": 5,
+    }
+    assert architect.damage_metrics(stats) == {
+        "hit": 100,
+        "combined": 120,
+        "sustained": 60,
+    }
+    del stats["AverageOnly"]
+    assert architect.damage_metrics(stats)["combined"] == 40
+    assert "sustained" not in architect.damage_metrics({**stats, "LifeCost": 1})
+    del stats["ManaRegenRecovery"]
+    assert "sustained" not in architect.damage_metrics(stats)
+
+
+def test_all_targets_require_matching_measured_stats_and_real_caps():
+    goals = {"basis": "sustained", "dps": 80000, "ehp": 4000, "capped": True}
+    stats = {
+        "TotalDPS": 75000,
+        "CombinedDPS": 80000,
+        "TotalEHP": 4000,
+        "ManaCost": 0,
+        "Speed": 1,
+    }
+    for element in ("Fire", "Cold", "Lightning"):
+        stats[element + "Resist"] = 75
+        stats["Missing" + element + "Resist"] = 0
+    assert architect.assess(stats, goals)[1:] == ([], 1)
+    del stats["MissingColdResist"]
+    _, misses, coverage = architect.assess(
+        {**stats, "TotalEHP": 3999, "MissingFireResist": 3, "LightningResist": 74},
+        {**goals, "basis": "hit"},
+    )
+    assert misses == [
+        "Boss DPS",
+        "Effective HP",
+        "Fire resistance",
+        "Cold resistance",
+        "Lightning resistance",
+    ]
+    assert coverage < 1

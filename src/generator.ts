@@ -1,3 +1,4 @@
+import ammunition from "./ammunition.json" with { type: "json" };
 import { rareFor, rareRevision, weaponKind } from "./rare-gear.ts";
 import {
   amount,
@@ -86,6 +87,13 @@ export const encounters = {
 };
 export type Enemy = keyof typeof encounters;
 export const isSupport = (g: Active | Support): g is Support => "family" in g;
+const shots: Record<string, { fire: string; types: string[] } | undefined> =
+  ammunition;
+// Keep the load gem in the XML. Its displayed attack handles projectile supports.
+function firingTypes(g: Active): Active {
+  const shot = shots[g.effect];
+  return shot ? { ...g, types: [...new Set([...g.types, ...shot.types])] } : g;
+}
 export function mainSkills(catalogue: Catalogue, level: number) {
   return catalogue.gems
     .filter(
@@ -104,6 +112,7 @@ export function mainSkills(catalogue: Catalogue, level: number) {
           ),
         ),
     )
+    .map(firingTypes)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -288,7 +297,11 @@ function linksFor(
           (power ? 9 : 0) +
           (synergy ? 17 : 0) -
           (conditional ? 13 : 0) -
-          (conflict ? 35 : 0) +
+          (conflict ? 90 : 0) +
+          (main.types.includes("CrossbowAmmoSkill") &&
+          /reload speed|bolt loaded|ammunition/.test(text)
+            ? 7
+            : 0) +
           Math.min(5, g.tier) -
           (g.isLineage ? 2 : 0),
       };
@@ -322,6 +335,89 @@ function resists(mods: string) {
   }
   return totals;
 }
+const weaponFamilies: Record<string, string[]> = {
+  bow: ["Bow"],
+  crossbow: ["Crossbow"],
+  wand: ["Wand"],
+  staff: ["Staff"],
+  quarterstaff: ["Quarterstaff"],
+  dagger: ["Dagger"],
+  spear: ["Spear"],
+  flail: ["Flail"],
+  claw: ["Claw"],
+  talisman: ["Talisman"],
+  shield: ["Targe", "Buckler"],
+  buckler: ["Buckler"],
+  targe: ["Targe"],
+  unarmed: ["None"],
+  ...Object.fromEntries(
+    ["Sword", "Axe", "Mace"].flatMap((name) => {
+      const one = "One Hand " + name,
+        two = "Two Hand " + name;
+      return [
+        [lower(name), [one, two]],
+        [lower(one), [one]],
+        [lower(two), [two]],
+      ];
+    }),
+  ),
+};
+export const choicesFor = (g: Active) =>
+  g.weapons.length ? g.weapons : g.kind === "Spell" ? ["Staff", "Wand"] : [];
+// Only weapon families count here. Descriptions can mention weapons the skill cannot use.
+export function weaponFilter(
+  b: Pick<Brief, "include" | "exclude" | "asc" | "base">,
+) {
+  const require: string[][] = [],
+    avoid = new Set<string>();
+  function parse(text: string, exclude: boolean) {
+    const rest: string[] = [];
+    for (const raw of keywords(text).map(lower)) {
+      let term = raw
+        .replace(/\b(one|two)[ -]hand(?:ed)? /, "$1 hand ")
+        .replace(/\bstaves\b/, "staff")
+        .replace(/\b(xbow|x-bow)\b/, "crossbow");
+      if (!exclude)
+        for (const cls of [lower(b.asc), lower(b.base)].filter(Boolean)) {
+          if (term === cls) term = "";
+          else if (term.endsWith(" " + cls))
+            term = term.slice(0, -cls.length).trim();
+          else if (term.startsWith(cls + " "))
+            term = term.slice(cls.length).trim();
+        }
+      const match = Object.keys(weaponFamilies)
+        .sort((a, c) => c.length - a.length)
+        .find((w) =>
+          [w, w + "s", w + "es"].some(
+            (v) =>
+              term === v || term.endsWith(" " + v) || term.startsWith(v + " "),
+          ),
+        );
+      if (match) {
+        const kinds = weaponFamilies[match];
+        if (exclude) kinds.forEach((k) => avoid.add(k));
+        else require.push(kinds);
+        term = term
+          .replace(new RegExp("\\b" + match + "(?:es|s)?\\b"), "")
+          .trim();
+      }
+      if (term) rest.push(term);
+    }
+    return rest;
+  }
+  const terms = parse(b.include, false),
+    banned = parse(b.exclude, true);
+  const accepts = (kind: string) =>
+    !avoid.has(kind) && require.every((group) => group.includes(kind));
+  return {
+    terms,
+    banned,
+    accepts,
+    restricted: require.length > 0 || avoid.size > 0,
+    required: require.length > 0,
+  };
+}
+
 function gearFor(
   main: Active,
   pool: Unique[],
@@ -372,11 +468,7 @@ function gearFor(
       raw: ["Rarity: UNIQUE", item.name, item.base, item.mods].join("\n"),
     });
   }
-  const weapons = main.weapons.length
-    ? main.weapons
-    : main.kind === "Spell"
-      ? ["Staff", "Wand"]
-      : [];
+  const weapons = choicesFor(main).filter(weaponFilter(b).accepts);
   const rares = b.loadout === "Rare" || b.loadout === "Rare+";
   const rareWeapon = rares
     ? rareFor("Weapon 1", main, b, step, weapons, 0)
@@ -476,6 +568,58 @@ type Route = {
 };
 // Each addition is a shortest path from the connected set. Only regular
 // travel nodes and notables can be allocated. No speculative keystone jumps.
+const mentionsWeapon = Object.entries(weaponFamilies).map(([w, kinds]) => ({
+  re: new RegExp("\\b" + w + "s?\\b"),
+  kinds,
+}));
+function scaling(main: Active, text: string, focus: Brief["focus"]) {
+  const spell = main.kind === "Spell";
+  const elements = ["Fire", "Cold", "Lightning", "Chaos"]
+    .filter((e) => main.types.includes(e))
+    .map(lower);
+  const projectile = main.types.includes("Projectile");
+  const melee = main.types.includes("Melee");
+  const unsuitable =
+    (spell ? /\b(attack|attacks|melee)\b/ : /\b(spells?|cast speed)\b/).test(
+      text,
+    ) ||
+    (!melee && /\bmelee\b/.test(text)) ||
+    (!projectile && /\bprojectiles?\b/.test(text)) ||
+    (/\b(minion|totem|companion)s?\b/.test(text) &&
+      !main.types.includes("Minion")) ||
+    mentionsWeapon.some(
+      ({ re, kinds }) =>
+        re.test(text) && !kinds.some((k) => choicesFor(main).includes(k)),
+    );
+  if (unsuitable) return -28;
+  const offense = (
+    spell
+      ? ["spell damage", "cast speed", "level of all spell"]
+      : ["attack damage", "attack speed", "damage with attacks"]
+  ).concat(
+    projectile ? ["projectile damage", "projectile skills"] : [],
+    melee ? ["melee damage", "melee skills"] : [],
+    elements.map((e) => e + " damage"),
+    elements.some((e) => e !== "chaos") ? ["elemental damage"] : [],
+    !spell ? ["physical damage"] : [],
+    ["critical hit chance", "critical damage bonus"],
+    choicesFor(main).map((k) => lower(k).replace(/^(one|two) hand /, "")),
+  );
+  if (
+    /damage taken|reduced damage|less damage|increased damage you take/.test(
+      text,
+    )
+  )
+    return 0;
+  const conditional = /recently|while |against |if |per charge|on kill/.test(
+    text,
+  );
+  return (
+    Math.min(2, hits(text, offense)) *
+    (focus === "Damage" ? 17 : focus === "Defence" ? 4 : 10) *
+    (conditional ? 0.35 : 1)
+  );
+}
 function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
   const start = atlas.nodes.find((n) => n.classes?.includes(b.base));
   const ascStart = atlas.nodes.find(
@@ -520,7 +664,10 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
   ) => {
     const scores = new Map<number, number>();
     for (const [id, { n, text }] of nodes) {
-      const value = rating(text, tags, required, focus);
+      const value = Math.max(
+        0,
+        rating(text, tags, required, focus) + scaling(main, text, focus),
+      );
       scores.set(
         id,
         n.kind === "attribute" ? 3 : value * (n.kind === "notable" ? 2 : 1),
@@ -597,6 +744,7 @@ function planner(atlas: Atlas, data: Catalogue, b: Brief, banned: string[]) {
 }
 
 export type Candidate = {
+  weaponType?: string;
   name: string;
   main: Active;
   secondary?: { gem: Active; level: number; supports: Support[] };
@@ -634,11 +782,11 @@ export function generateBuilds(
     b.links > 5
   )
     throw Error("Review passive points and support sockets.");
-  const terms = keywords(b.include).map(lower),
-    banned = keywords(b.exclude).map(lower);
+  const { terms, banned, accepts, required, restricted } = weaponFilter(b);
   const skills = mainSkills(data, b.level)
     .filter(
       (g) =>
+        (!restricted || choicesFor(g).some(accepts)) &&
         (b.main
           ? g.variant === b.main
           : !/under the Cull threshold|can only be used against|can only be used on/i.test(
@@ -661,6 +809,7 @@ export function generateBuilds(
     .map((g) => ({
       g,
       score:
+        (g.types.includes("CrossbowAmmoSkill") ? (required ? 6 : 0) : 0) +
         8 * hits(describe(g), terms) +
         12 * hits(lower(g.name), terms) +
         3 * hits(describe(g), goals[b.focus]) +
@@ -704,7 +853,7 @@ export function generateBuilds(
             : g.variant === b.secondary),
       )
     : [];
-  const uniqueKind = new Map(armour.map((u) => [u.name, u.kind]));
+  const uniqueKind = new Map(armour.map((u) => [u.base, u.kind]));
   const focuses = [
     ...new Set([b.focus, "Damage", "Speed", "Defence"] as const),
   ];
@@ -713,7 +862,26 @@ export function generateBuilds(
     for (const { g: main } of options) {
       const focus = focuses[step % focuses.length];
       const tags = words(
-        lower([main.kind, main.tags, main.weapons.join(" ")].join(" ")),
+        lower(
+          [
+            main.kind,
+            main.tags,
+            main.types
+              .filter((t) =>
+                [
+                  "Physical",
+                  "Fire",
+                  "Cold",
+                  "Lightning",
+                  "Projectile",
+                  "Chaos",
+                  "Melee",
+                ].includes(t),
+              )
+              .join(" "),
+            main.weapons.join(" "),
+          ].join(" "),
+        ),
       );
       const text = describe(main);
       const need = terms.filter((t) => !text.includes(t));
@@ -740,9 +908,13 @@ export function generateBuilds(
         step,
       );
       if (!gear.length) continue;
-      const weapon = gear.find((g) => g.slot === "Weapon 1");
-      const kind =
-        weapon && (weaponKind(weapon.raw) ?? uniqueKind.get(weapon.name));
+      const weapon = gear.find(
+        (g) => g.slot === "Weapon 1" || g.slot === "Weapon 2",
+      );
+      const kind = weapon
+        ? (weaponKind(weapon.raw) ?? uniqueKind.get(weapon.raw.split("\n")[2]))
+        : "None";
+      if (restricted && (!kind || !accepts(kind))) continue;
       const second = secondaries
         .filter(
           (g) =>
@@ -818,6 +990,7 @@ export function generateBuilds(
       signatures.add(signature);
       const gemLevel = main.levels.findLastIndex((l) => l <= b.level) + 1;
       candidates.push({
+        weaponType: kind,
         name: main.name + " · " + focus + " " + (candidates.length + 1),
         main,
         secondary,
@@ -835,16 +1008,19 @@ export function generateBuilds(
             ? name
             : name + " (copy " + (i + 1) + ")",
         ),
-        matches: terms.map(
-          (t) =>
-            t +
-            " · " +
-            (text.includes(t)
-              ? main.name
-              : (supports.find((s) => gemText(s).includes(t))?.name ??
-                gear.find((g) => lower(g.raw).includes(t))?.name ??
-                "passive tree")),
-        ),
+        matches: [
+          ...(required ? ["Weapon · " + kind] : []),
+          ...terms.map(
+            (t) =>
+              t +
+              " · " +
+              (text.includes(t)
+                ? main.name
+                : (supports.find((s) => gemText(s).includes(t))?.name ??
+                  gear.find((g) => lower(g.raw).includes(t))?.name ??
+                  "passive tree")),
+          ),
+        ],
       });
       if (candidates.length === limit) break;
     }

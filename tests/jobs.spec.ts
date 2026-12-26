@@ -18,6 +18,8 @@ test("a brief survives reopening, can be cancelled and retried, and never includ
     .getByRole("combobox", { name: "Second skill", exact: true })
     .selectOption("auto");
   await page.getByLabel("Exalts per rare").fill("15");
+  await page.getByRole("button", { name: "80k DPS · 4k EHP · caps" }).click();
+  await page.getByLabel("Boss DPS metric").selectOption("sustained");
   const post = page.waitForRequest(
     (r) => r.method() === "POST" && r.url().endsWith("/api/jobs"),
   );
@@ -29,7 +31,11 @@ test("a brief survives reopening, can be cancelled and retried, and never includ
     include: "Movement + poison",
     secondary: "auto",
     loadout: "Rare",
-    lab: { rounds: 2, rareAllowance: 15 },
+    lab: {
+      rounds: 2,
+      rareAllowance: 15,
+      goals: { dps: 80000, ehp: 4000, capped: true, basis: "sustained" },
+    },
   });
   expect(JSON.stringify(entry.spec)).not.toMatch(
     /xml|carry|Vaelith|equipment/i,
@@ -132,7 +138,22 @@ test("rare prices, optimisation rounds and shared boss actions survive a saved r
     scenario,
     buttons: 2,
     needs,
+    parts: [
+      {
+        kind: "primary",
+        effect: "A",
+        label: "Projectile",
+        stats: { TotalDPS: 200, Speed: 1 },
+      },
+      {
+        kind: "part",
+        effect: "A",
+        label: "Explosion",
+        stats: { TotalDPS: 120 },
+      },
+    ],
     lab: {
+      rates: { hit: 200, combined: 200, sustained: 200 },
       round: 1,
       parent: "Seed",
       score: 200,
@@ -207,6 +228,12 @@ test("rare prices, optimisation rounds and shared boss actions survive a saved r
   await expect(page.locator(".sim-panel")).toContainText("older snapshot");
   await expect(page.locator(".sim-detail")).toContainText("tree from Seed");
   await expect(page.locator(".sim-detail")).toContainText("11 × Spark");
+  const estimate = page.locator(".sim-damage [aria-live]");
+  await expect(estimate).toHaveText("200");
+  await page.getByLabel("Explosion connection rate").press("End");
+  await expect(estimate).toHaveText("320");
+  await page.getByRole("button", { name: "Reset assumptions" }).click();
+  await expect(estimate).toHaveText("200");
   await page.getByLabel("Rank builds by").selectOption("rotationHit");
   await page.getByLabel("Second skill interval").selectOption("8");
   await expect(page.locator(".sim-detail")).toContainText("13 × Spark");

@@ -61,15 +61,46 @@ export function rareFor(
   const speed = b.focus === "Speed",
     def = b.focus === "Defence",
     caster = main.kind === "Spell";
+  const element = ["Fire", "Cold", "Lightning"].find((e) =>
+    main.types.includes(e),
+  );
+  const scaling = element
+    ? caster
+      ? [
+          "SpellDamageGainedAs" + element,
+          "SpellDamageGainedAs" + element + "TwoHand",
+        ]
+      : [
+          "LocalAdded" + element + "Damage",
+          "LocalAdded" + element + "DamageTwoHand",
+          "WeaponElementalDamageOnTwohandWeapon",
+        ]
+    : [];
   const offensive = caster
-    ? ["SpellDamageRing", "SpellDamage", "CastSpeedJewellery"]
-    : ["AddedPhysicalDamage", "IncreasedAttackSpeed"];
+    ? ["SpellDamage", "SpellDamageRing", "CastSpeedJewellery"]
+    : [
+        ...(main.types.includes("Projectile")
+          ? ["GlobalProjectileSkillGemLevel"]
+          : []),
+        ...(element
+          ? ["Added" + element + "Damage", "WeaponElementalDamage"]
+          : []),
+        "AddedPhysicalDamage",
+        "IncreasedAttackSpeed",
+      ];
+  if (element) offensive.push(element + "DamagePercent");
+
   const defense = [
     "LocalIncreasedPhysicalDamageReductionRating",
     "LocalIncreasedEvasionRating",
     "LocalIncreasedEnergyShield",
   ][stat];
   const resist = [0, 1, 2].map((i) => elements[(i + index + step) % 3]);
+  if (slot.startsWith("Ring"))
+    resist.sort(
+      (a, b) =>
+        Number(b === "LightningResist") - Number(a === "LightningResist"),
+    );
   const extra =
     b.focus === "Damage"
       ? offensive
@@ -83,6 +114,7 @@ export function rareFor(
         "GlobalSpellGemsLevelTwoHandWeaponPrefix",
         "LocalAddedPhysicalDamage",
         "LocalAddedPhysicalDamageTwoHand",
+        ...(b.focus === "Damage" || high ? scaling : []),
         "IncreasedCastSpeed",
         "LocalIncreasedAttackSpeed",
         ...(speed
@@ -112,9 +144,10 @@ export function rareFor(
     : [
         "IncreasedLife",
         "MovementVelocity",
+        ...(b.focus === "Damage" ? offensive.slice(0, 3) : []),
         "AllResistances",
         ...resist.slice(0, 2),
-        ...(def ? [defense + "Percent", defense, "ChaosResist"] : []),
+        ...(def ? [defense + "Percent", defense, "ChaosResist"] : offensive),
         ...extra,
         defense + "Percent",
         ...offensive,

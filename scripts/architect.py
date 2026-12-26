@@ -13,6 +13,12 @@ import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
 
+AMMUNITION = json.loads(
+    (Path(__file__).resolve().parents[1] / "src/ammunition.json").read_text(
+        encoding="utf8"
+    )
+)
+
 
 def parse_xml(data):
     if len(data) > 1_500_000 or b"<!DOCTYPE" in data.upper():
@@ -161,6 +167,7 @@ dofile("HeadlessWrapper.lua")
 dofile = originalDofile
 wrapperSource, graphicsSource = nil, nil
 assert(build, "PoB could not initialise the local engine")
+%s
 for i = 1, %d do
     if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
     local file = jobRoot .. "/" .. i
@@ -193,9 +200,14 @@ for i = 1, %d do
             cd:write(tostring(cooldown))
             cd:close()
         end
+        inspectParts(file)
     end
 end
-""" % (count, b"true" if (folder / "generated").exists() else b"false")
+""" % (
+                    Path(__file__).resolve().with_name("components.lua").read_bytes(),
+                    count,
+                    b"true" if (folder / "generated").exists() else b"false",
+                )
                 if function("luaL_loadstring", integer, ptr, string)(
                     state, src
                 ) or function("lua_pcall", integer, ptr, integer, integer, integer)(
@@ -218,6 +230,8 @@ def validate_generated(root, observed, effects):
     if not 0 <= selected < len(groups):
         raise ValueError("invalid selected skill")
     expected = [g.get("skillId") for g in groups[selected].findall("Gem")]
+    if expected and expected[0] in AMMUNITION:
+        expected[0] = AMMUNITION[expected[0]]["fire"]
     if (
         not expected
         or not effects
@@ -301,10 +315,37 @@ def rebalance(root, stats):
     return moved
 
 
+def read_parts(path):
+    parts = []
+    if not path.is_file():
+        return parts
+    for raw in path.read_text(encoding="utf8").splitlines()[:8]:
+        kind, effect, label, *fields = raw.split("\t")
+        stats = {}
+        for field in fields:
+            key, value = field.split("=", 1)
+            try:
+                number = float(value)
+            except ValueError:
+                continue
+            if math.isfinite(number):
+                stats[key] = number
+        parts.append(
+            {"kind": kind, "effect": effect, "label": label or effect, "stats": stats}
+        )
+    return parts
+
+
 def measure(engine, folder, inputs, generated):
     if generated:
         (folder / "generated").touch()
-    for i, (_, root) in enumerate(inputs, 1):
+    for i, (meta, root) in enumerate(inputs, 1):
+        if (
+            generated
+            and meta.get("scenario") == "Pinnacle boss"
+            and one(root, "Build").get("mainSocketGroup", "1") == "1"
+        ):
+            (folder / f"{i}.detail").touch()
         ET.ElementTree(root).write(
             folder / f"{i}.xml", encoding="utf-8", xml_declaration=True
         )
@@ -349,6 +390,18 @@ def measure(engine, folder, inputs, generated):
             except ValueError as reason:
                 print(f"Skipped variant {i}. {reason}")
                 continue
+            parts = read_parts(folder / f"{i}.parts")
+            if parts:
+                if parts[0]["effect"] != effects[0]:
+                    continue
+                if original.get("mainSocketGroup", "1") == "1":
+                    row["parts"] = parts
+                recorded = {s.get("stat") for s in stats}
+                stats.extend(
+                    ET.Element("PlayerStat", stat=key, value=str(value))
+                    for key, value in parts[0]["stats"].items()
+                    if key not in recorded
+                )
         yield row, root, stats
 
 
@@ -386,7 +439,63 @@ def values(stats):
     }
 
 
-def objective(pair, focus):
+def damage_metrics(stats):
+    # Some parts report CombinedDPS in damage per activation. Never rank that as a rate.
+    hit = stats.get("TotalDPS", 0)
+    combined = stats.get("CombinedDPS")
+    if stats.get("AverageOnly") or combined is None:
+        combined = hit + stats.get("TotalDotDPS", 0)
+    result = {"hit": hit, "combined": combined}
+    cost = stats.get("ManaPerSecondCost")
+    if cost is None and "ManaCost" in stats and "Speed" in stats:
+        cost = stats["ManaCost"] * stats["Speed"]
+    pool, regen = stats.get("ManaUnreserved"), stats.get("ManaRegenRecovery")
+    if stats.get("LifeCost", 0) > 0:
+        return result
+    if cost == 0:
+        result["sustained"] = combined
+    elif (
+        cost
+        and cost > 0
+        and pool is not None
+        and regen is not None
+        and pool >= stats.get("ManaCost", 0)
+    ):
+        result["sustained"] = combined * min(
+            1, max(0, (pool + 15 * regen) / (15 * cost))
+        )
+    return result
+
+
+def assess(boss, goals):
+    rates = damage_metrics(boss)
+    dps = rates.get(goals.get("basis", "hit"))
+    misses = []
+    coverage = 1.0
+    for label, value, target in (
+        ("Boss DPS", dps, goals.get("dps", 0)),
+        ("Effective HP", boss.get("TotalEHP"), goals.get("ehp", 0)),
+    ):
+        if target and (value is None or value < target):
+            misses.append(label)
+            coverage *= max(0, (value or 0) / target)
+    if goals.get("capped"):
+        for element in ("Fire", "Cold", "Lightning"):
+            value = boss.get(element + "Resist")
+            missing = boss.get("Missing" + element + "Resist")
+            if value is None or value < 75 or missing != 0:
+                misses.append(element + " resistance")
+                coverage *= (
+                    max(0, (value or 0) / max(75, (value or 0) + (missing or 0)))
+                    if missing is not None
+                    else 0
+                )
+    if dps is None and "Boss DPS" not in misses:
+        misses.append("Boss DPS unavailable")
+    return rates, misses, coverage
+
+
+def objective(pair, focus, goals=None):
     """Only a usable, unchanged pair can guide the following round."""
     if len(pair) != 2 or {r["scenario"] for r in pair} != {
         "Normal enemy",
@@ -408,7 +517,7 @@ def objective(pair, focus):
             boss = v
     if setups[0] != setups[1]:
         return None
-    hit = boss.get("TotalDPS", 0)
+    hit = damage_metrics(boss).get((goals or {}).get("basis", "hit"), 0)
     floor = min(
         boss.get(k + "MaximumHitTaken", 0)
         for k in ("Physical", "Lightning", "Cold", "Fire")
@@ -430,6 +539,8 @@ def optimise(inputs, lab, engine, destination):
     pool = list(dict.fromkeys(row["name"] for row, _ in inputs))
     remaining = min(12, len(pool))
     scores = {}
+    feasible = {}
+    goals = lab.get("goals", {})
     history = []
     rows = []
     for turn in range(rounds + 1):
@@ -439,7 +550,9 @@ def optimise(inputs, lab, engine, destination):
         count = math.ceil(remaining / (rounds + 1 - turn))
         if not turn and len(pool) > 12:
             count = (12, 8, 6)[rounds]
-        leaders = sorted(scores, key=scores.get, reverse=True)
+        leaders = sorted(
+            scores, key=lambda name: (name in feasible, scores[name]), reverse=True
+        )
         by_main = {}
         for name in leaders:
             by_main.setdefault(quotes[name]["main"], name)
@@ -452,6 +565,7 @@ def optimise(inputs, lab, engine, destination):
             parent = by_main.get(main)
             return (
                 visits.get(main, 0),
+                parent not in feasible,
                 -scores.get(parent, 0),
                 bool(parent and q["focus"] == quotes[parent]["focus"]),
                 q["focus"] != report["focus"],
@@ -483,24 +597,39 @@ def optimise(inputs, lab, engine, destination):
         new = run_batch(batch, engine, destination, True)
         for name, parent in picked.items():
             pair = [row for row in new if row["name"] == name]
-            score = objective(pair, report["focus"])
+            score = objective(pair, report["focus"], goals)
+            boss = next(
+                (row for row in pair if row["scenario"] == "Pinnacle boss"), None
+            )
+            rates, misses, coverage = {}, [], 0
+            if boss:
+                stats = values(
+                    parse_xml(boss["xml"].encode()).findall("Build/PlayerStat")
+                )
+                rates, misses, coverage = assess(stats, goals)
             if score is not None:
-                scores[name] = score
+                # Under-target results may guide the next pass, never the leaderboard.
+                scores[name] = score * coverage
+                if not misses:
+                    feasible[name] = score
             for row in pair:
                 info = {"quote": quotes[name], "round": turn, "report": report}
                 if parent:
                     info["parent"] = parent
                 if name in inherited:
                     info["inherited"] = True
-                if score is not None:
+                if name in feasible:
                     info["score"] = score
+                info["misses"] = misses
+                if row is boss:
+                    info["rates"] = rates
                 row["lab"] = info
         rows.extend(new)
         remaining -= count
         step = {"tested": count}
-        if scores:
-            winner = max(scores, key=scores.get)
-            step.update(winner=winner, score=scores[winner])
+        if feasible:
+            winner = max(feasible, key=feasible.get)
+            step.update(winner=winner, score=feasible[winner])
         history.append(step)
     report["history"] = history
 
@@ -525,6 +654,13 @@ def optimise(inputs, lab, engine, destination):
             "ActionRate",
             "Cooldown",
             "LifeCost",
+            "ManaPerSecondCost",
+            "ReloadTime",
+            "BoltCount",
+            "EffectiveBoltCount",
+            "TotalDotDPS",
+            "CombinedDPS",
+            "AverageOnly",
         }
         with tempfile.TemporaryDirectory(
             prefix="exile-", dir=destination.parent

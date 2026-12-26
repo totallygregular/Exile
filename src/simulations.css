@@ -213,3 +213,68 @@ label.sim-market input {
   min-height: 0;
   accent-color: var(--teal);
 }
+
+.sim-targets {
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+}
+.sim-targets legend {
+  color: var(--gold);
+  padding-inline: 6px;
+  font-weight: 600;
+}
+.sim-damage {
+  border-color: var(--teal);
+  background: #7db8bd09;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sim-part,
+.sim-knobs {
+  display: grid;
+  gap: 8px 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  padding-block: 10px;
+}
+.sim-part button {
+  justify-self: start;
+}
+.sim-slider b {
+  float: right;
+  color: var(--teal);
+  font-variant-numeric: tabular-nums;
+}
+.sim-slider input[type="range"] {
+  accent-color: var(--teal);
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.sim-contributions > div {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 2fr auto;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.sim-contributions span {
+  height: 6px;
+  background: var(--rule);
+}
+.sim-contributions i {
+  display: block;
+  background: var(--teal);
+  height: 100%;
+}
+.sim-contributions > div:first-child i {
+  background: var(--gold);
+}
+.sim-damage .sim-round strong {
+  font-size: 1.5rem;
+}

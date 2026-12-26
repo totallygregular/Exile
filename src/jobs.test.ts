@@ -1,3 +1,6 @@
+import { baseline, scenario } from "./damage";
+import { weaponFilter } from "./generator";
+import type { SkillPart } from "./architect";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { expect, test } from "vitest";
@@ -235,4 +238,118 @@ test("shared actions and mana limit completed hit damage and respect cooldowns",
   const cast = { ...main, Speed: 2, Cooldown: 0 };
   expect(rotation(cast, second, 4)?.counts).toEqual([26, 4]);
   expect(rotation(cast, second, 8)?.counts).toEqual([28, 2]);
+});
+
+test("weapon terms filter real gem requirements and equipped bases before testing", () => {
+  const witch = {
+    ...b,
+    base: "Witch",
+    asc: "Infernalist",
+    main: "",
+    include: "Crossbow Infernalist",
+    exclude: "bow",
+    loadout: "Rare" as const,
+  };
+  const candidates = generateBuilds(data, atlas, witch);
+  expect(candidates.length).toBeGreaterThan(1);
+  expect(new Set(candidates.map((c) => c.main.name)).size).toBeGreaterThan(1);
+  for (const c of candidates) {
+    expect(c.main.weapons).toContain("Crossbow");
+    expect(c.main.name).not.toBe("Tornado Shot");
+    expect(c.weaponType).toBe("Crossbow");
+  }
+  expect(
+    generateBuilds(data, atlas, { ...witch, main: "TornadoShot", exclude: "" }),
+  ).toEqual([]);
+  const bows = weaponFilter({ ...witch, include: "Bow", exclude: "" });
+  expect(bows.accepts("Bow")).toBe(true);
+  expect(bows.accepts("Crossbow")).toBe(false);
+  const lab = {
+    rounds: 2,
+    league: "",
+    rareAllowance: 10,
+    goals: { basis: "sustained" as const, dps: 80000, ehp: 4000, capped: true },
+  };
+  const saved = makeSpec(data.revision, witch, unit, "", {}, undefined, lab);
+  const result = prepare(data, atlas, saved);
+  if (!("offers" in result)) throw Error("Missing offers");
+  expect(result.options?.goals).toEqual(lab.goals);
+  expect(result.offers?.every((o) => o.weapon === "Crossbow")).toBe(true);
+  expect(
+    jobSchema.safeParse({
+      ...saved,
+      lab: { ...lab, goals: { ...lab.goals, dps: -1 } },
+    }).success,
+  ).toBe(false);
+  const old = comparisons(pair("Tornado Shot", 999999, 9000), {
+    ...spec,
+    include: "crossbow",
+    lab,
+  });
+  expect(old[0].flags).toEqual(
+    expect.arrayContaining([
+      "Unverified weapon · rerun brief",
+      "Boss DPS",
+      "Effective HP",
+      "Fire resistance",
+    ]),
+  );
+});
+test("model adds only explicit overlaps and triggers, never a conditional copy of the main hit", () => {
+  const parts: SkillPart[] = [
+    {
+      kind: "primary",
+      label: "Projectile",
+      effect: "A",
+      stats: {
+        TotalDPS: 100,
+        Speed: 2,
+        AverageDamage: 50,
+        TotalDotDPS: 20,
+        ProjectileCount: 3,
+      },
+    },
+    {
+      kind: "part",
+      label: "Explosion",
+      effect: "A",
+      stats: { TotalDPS: 40, TotalDotDPS: 10 },
+    },
+    {
+      kind: "part",
+      label: "Vs Armour Broken",
+      effect: "A",
+      stats: { TotalDPS: 700 },
+    },
+    {
+      kind: "trigger",
+      label: "Blast",
+      effect: "B",
+      stats: { AverageDamage: 40, TriggerRate: 2, Speed: 5 },
+    },
+    {
+      kind: "part",
+      label: "Tornado",
+      effect: "A",
+      stats: { TotalDPS: 0, TotalDotDPS: 60 },
+    },
+  ];
+  const rates = { combined: 120, sustained: 90 };
+  expect(scenario(parts, rates, baseline).total).toBe(90);
+  expect(scenario(parts, rates, { ...baseline, profile: 2 }).total).toBe(525);
+  expect(
+    scenario(parts, rates, {
+      ...baseline,
+      active: 50,
+      extras: 8,
+      connections: { 1: 50, 2: 100, 3: 10 },
+    }).total,
+  ).toBe((100 + 20 + 200 + 20 + 80) * 0.5);
+  expect(
+    scenario(parts, rates, { ...baseline, connections: { 4: 100 }, dot: 50 })
+      .total,
+  ).toBe((100 + 30) * 0.75);
+  expect(
+    scenario(parts, { combined: 120 }, { ...baseline, active: 0 }).total,
+  ).toBe(0);
 });

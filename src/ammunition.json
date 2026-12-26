@@ -1,0 +1,294 @@
+{
+  "ArmourPiercingBoltsAmmoPlayer": {
+    "fire": "ArmourPiercingBoltsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Totemable",
+      "UsableWhileMoving",
+      "Physical",
+      "MirageArcherCanUse"
+    ]
+  },
+  "CrossbowRequiemAmmoPlayer": {
+    "fire": "CrossbowRequiemPlayer",
+    "types": [
+      "Hit",
+      "Area",
+      "Projectile",
+      "Cold",
+      "ProjectilesFromUser",
+      "Attack",
+      "RangedAttack",
+      "CannotChain",
+      "ProjectileNoCollision",
+      "GroundTargetedProjectile",
+      "CrossbowSkill",
+      "AttackInPlace"
+    ]
+  },
+  "ExplosiveShotAmmoPlayer": {
+    "fire": "ExplosiveShotPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "Fire",
+      "UsableWhileMoving",
+      "Detonator",
+      "MirageArcherCanUse"
+    ]
+  },
+  "FragmentationRoundsAmmoPlayer": {
+    "fire": "FragmentationRoundsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Totemable",
+      "UsableWhileMoving",
+      "SkillConsumesFreeze",
+      "Area",
+      "MirageArcherCanUse",
+      "Merging"
+    ]
+  },
+  "GalvanicRoundsAmmoPlayer": {
+    "fire": "GalvanicRoundsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "UsableWhileMoving",
+      "Lightning",
+      "MirageArcherCanUse"
+    ]
+  },
+  "GlacialBoltAmmoPlayer": {
+    "fire": "GlacialBoltPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "Cold",
+      "Wall",
+      "UsableWhileMoving",
+      "IceCrystal",
+      "Duration",
+      "MirageArcherCanUse"
+    ]
+  },
+  "GravenStakesAmmoPlayer": {
+    "fire": "GravenStakesPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Physical",
+      "Area",
+      "UsableWhileMoving",
+      "DetonatesAfterTime"
+    ]
+  },
+  "HailstormRoundsAmmoPlayer": {
+    "fire": "HailstormRoundsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Area",
+      "ProjectileNumber",
+      "ProjectileSpeed",
+      "CrossbowSkill",
+      "Totemable",
+      "Cold",
+      "Sustained",
+      "UsableWhileMoving",
+      "ProjectileNoCollision",
+      "Rain",
+      "MirageArcherCanUse"
+    ]
+  },
+  "HighVelocityRoundsAmmoPlayer": {
+    "fire": "HighVelocityRoundsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Totemable",
+      "Physical",
+      "UsableWhileMoving",
+      "ConsumesFullyBrokenArmour",
+      "Duration",
+      "MirageArcherCanUse"
+    ]
+  },
+  "IceShardsAmmoPlayer": {
+    "fire": "IceShardsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "UsableWhileMoving",
+      "Cold",
+      "Sustained",
+      "Hazard",
+      "CannotChain",
+      "MirageArcherCanUse",
+      "Duration"
+    ]
+  },
+  "IncendiaryShotAmmoPlayer": {
+    "fire": "IncendiaryShotPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "Fire",
+      "UsableWhileMoving",
+      "MirageArcherCanUse",
+      "Merging"
+    ]
+  },
+  "PermafrostBoltsAmmoPlayer": {
+    "fire": "PermafrostBoltsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "Cold",
+      "UsableWhileMoving",
+      "MirageArcherCanUse",
+      "Merging"
+    ]
+  },
+  "PlasmaBlastAmmoPlayer": {
+    "fire": "PlasmaBlastPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "Area",
+      "CrossbowSkill",
+      "Totemable",
+      "Channel",
+      "Lightning",
+      "UsableWhileMoving",
+      "MirageArcherCanUse"
+    ]
+  },
+  "RapidShotAmmoPlayer": {
+    "fire": "RapidShotPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Totemable",
+      "UsableWhileMoving",
+      "Fire",
+      "MirageArcherCanUse"
+    ]
+  },
+  "ShockburstShardsAmmoPlayer": {
+    "fire": "ShockburstShardsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Projectile",
+      "ProjectilesFromUser",
+      "CrossbowSkill",
+      "Totemable",
+      "Lightning",
+      "Chains",
+      "UsableWhileMoving",
+      "MirageArcherCanUse",
+      "Merging"
+    ]
+  },
+  "SiegeCascadeAmmoPlayer": {
+    "fire": "SiegeCascadePlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Area",
+      "ProjectileNumber",
+      "ProjectileSpeed",
+      "CrossbowSkill",
+      "Totemable",
+      "Sustained",
+      "UsableWhileMoving",
+      "ProjectileNoCollision",
+      "ProjectilesNumberModifiersNotApplied",
+      "MirageArcherCanUse",
+      "Rain"
+    ]
+  },
+  "StormblastBoltsAmmoPlayer": {
+    "fire": "StormblastBoltsPlayer",
+    "types": [
+      "Attack",
+      "Hit",
+      "RangedAttack",
+      "Area",
+      "ProjectileNumber",
+      "ProjectileSpeed",
+      "CrossbowSkill",
+      "Totemable",
+      "Lightning",
+      "UsableWhileMoving",
+      "Duration",
+      "Rain",
+      "MirageArcherCanUse"
+    ]
+  }
+}

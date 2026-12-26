@@ -17,6 +17,14 @@ const quote = z
   .string()
   .max(16)
   .refine((v) => amount(v) !== null);
+const minimum = z.number().int().min(0).max(1_000_000_000);
+const goals = z.strictObject({
+  dps: minimum,
+  ehp: minimum,
+  capped: z.boolean(),
+  basis: z.enum(["hit", "combined", "sustained"]),
+});
+export type Goals = z.infer<typeof goals>;
 export const jobSchema = z.strictObject({
   version: z.literal(1),
   revision: z.string().regex(/^[a-f0-9]{40}$/),
@@ -35,6 +43,7 @@ export const jobSchema = z.strictObject({
     .strictObject({
       rounds: z.number().int().min(0).max(2),
       league: text,
+      goals: goals.optional(),
       rareAllowance: z.number().int().min(0).max(1000000),
     })
     .optional(),
@@ -103,7 +112,8 @@ export function makeSpec(
     lab,
     secondary: b.secondary,
   });
-  if (!parsed.success) throw Error("Check your brief, points and prices.");
+  if (!parsed.success)
+    throw Error("Check your brief, whole-number targets, points and prices.");
   return parsed.data;
 }
 
@@ -150,6 +160,7 @@ export function prepare(data: Catalogue, atlas: Atlas, raw: unknown) {
               name: c.name,
               focus: c.focus,
               main: c.main.name,
+              weapon: c.weaponType,
               flexTree: !c.matches.some((m) => m.endsWith(" · passive tree")),
               needs: c.needs.map((name, i) => {
                 const manual =

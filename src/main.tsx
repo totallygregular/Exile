@@ -296,7 +296,8 @@ function App() {
   const { page, id } = route;
   const inspectingBuild = page === "Build Lab" && !!id;
   const show = (m: Modal | null) => {
-    sequence.current++;
+    // Page navigation with no dialog open must let the post-save refresh finish.
+    if (m || modal) sequence.current++;
     fail("");
     open(m);
   };

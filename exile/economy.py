@@ -145,6 +145,8 @@ def price_batch(batch):
                 line["match"] = need["token"]
             lines.append(line)
         detail = {"main": offer["main"], "focus": offer["focus"], "lines": lines}
+        if offer.get("weapon"):
+            detail["weapon"] = offer["weapon"]
         if all("price" in line for line in lines):
             detail["total"] = math.fsum(line["price"] for line in lines)
         if options["cap"] is None or detail.get("total", math.inf) <= options["cap"]:
@@ -153,6 +155,7 @@ def price_batch(batch):
     recipe["rows"] = [row for row in recipe["rows"] if row["name"] in quotes]
     recipe["lab"] = {
         "quotes": quotes,
+        "goals": options.get("goals", {}),
         "rounds": options["rounds"],
         "report": report,
         "flexTree": [o["name"] for o in batch["offers"] if o.get("flexTree")],
