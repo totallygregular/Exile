@@ -35,12 +35,11 @@ import {
   parseItem,
   pobDocument,
   stale,
-  type Plan,
   type Snap,
 } from "./domain";
 import { useApp, Panel, Empty } from "./ui";
 import {
-  amount,
+  trialPlan,
   defaults,
   goals,
   limits,
@@ -349,39 +348,7 @@ function Workbench({
   const manual = trials.filter((t) => t.buttons == null);
   const unpriced = results.filter((r) => r.cost === null).length;
   function plan(r: Result) {
-    const t = r.trial;
-    const draft: Plan = {
-      name: (t.main + " · " + t.name).slice(0, 180),
-      league: c.league,
-      character: c.name,
-      stage: "Concept",
-      budget: amount(budget) ?? 0,
-      unit,
-      filename: t.xml.startsWith("<") ? "Architect.xml" : "Architect.txt",
-      attachment: t.xml,
-      shopping: t.needs.flatMap((n) => {
-        const cost = amount(prices[priceKey(unit, n)]);
-        return cost == null
-          ? []
-          : [{ name: n.slice(0, 180), owned: cost === 0, cost, link: "" }];
-      }),
-      interactions: t.skills.map((g) => g.join(" + ")).join("\n"),
-      guide: [
-        t.name,
-        t.scenario,
-        goal + " · " + fmt(t.stats.TotalDPS) + " simulated main-skill DPS",
-        "PoB " + t.engine + " · Tree " + t.tree,
-        t.assumptions,
-      ].join("\n"),
-      research: [
-        !budget ? "Budget unset. Enter a budget before saving." : "",
-        ...t.needs
-          .filter((n) => amount(prices[priceKey(unit, n)]) == null)
-          .map((n) => "Price needed · " + n),
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    };
+    const draft = trialPlan(c, r.trial, { unit, budget, prices, goal });
     show({ type: "plan", draft });
   }
   function inspect(r: Result) {

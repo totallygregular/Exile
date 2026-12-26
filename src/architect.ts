@@ -1,3 +1,4 @@
+import { amount, keywords, priceKey } from "./generator-utils";
 import { z } from "zod";
 import { pobGemName } from "./gems";
 import { inflate, pobDocument, type Character, type Plan } from "./domain";
@@ -316,23 +317,7 @@ export type Result = {
   changes: number;
   blocked: string[];
 };
-export const priceKey = (unit: string, item: string) =>
-  JSON.stringify([unit, item]);
-export function amount(s?: string) {
-  return s?.trim() &&
-    Number.isSafeInteger(Number(s)) &&
-    Number(s) >= 0 &&
-    Number(s) <= 9e12
-    ? Number(s)
-    : null;
-}
-export function keywords(text: string) {
-  return text
-    .toLowerCase()
-    .split(/[+,]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
+export { amount, keywords, priceKey };
 export function search(
   trials: Trial[],
   c: Character,
@@ -434,4 +419,53 @@ export function search(
       a.trial.name.localeCompare(b.trial.name),
   );
   return { viable, results, rejected };
+}
+
+export function trialPlan(
+  c: Pick<Character, "league" | "name">,
+  t: Trial,
+  {
+    unit,
+    budget,
+    prices,
+    goal,
+  }: { unit: string; budget: string; prices: Edits; goal: string },
+): Plan {
+  return {
+    name: (t.main + " · " + t.name).slice(0, 180),
+    league: c.league,
+    character: c.name,
+    stage: "Concept",
+    budget: amount(budget) ?? 0,
+    unit,
+    filename: t.xml.startsWith("<") ? "Architect.xml" : "Architect.txt",
+    attachment: t.xml,
+    shopping: t.needs.flatMap((n) => {
+      const cost = amount(prices[priceKey(unit, n)]);
+      return cost == null
+        ? []
+        : [{ name: n.slice(0, 180), owned: cost === 0, cost, link: "" }];
+    }),
+    interactions: t.skills.map((g) => g.join(" + ")).join("\n"),
+    guide: [
+      t.name,
+      t.scenario,
+      goal +
+        " · " +
+        (t.stats.TotalDPS ?? 0).toLocaleString("en-US", {
+          maximumFractionDigits: 1,
+        }) +
+        " simulated main-skill DPS",
+      "PoB " + t.engine + " · Tree " + t.tree,
+      t.assumptions,
+    ].join("\n"),
+    research: [
+      !budget ? "Budget unset. Enter a budget before saving." : "",
+      ...t.needs
+        .filter((n) => amount(prices[priceKey(unit, n)]) == null)
+        .map((n) => "Price needed · " + n),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
 }

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import bridge, sync
+from . import bridge, jobs, simulations, sync
 from . import store as s
 
 
@@ -19,6 +19,7 @@ async def lifespan(app):
     if not app.state.demo:
         app.state.watcher = sync.Watcher()
         stop, app.state.retry = sync.start(app.state.watcher)
+        simulations.start(stop)
         (s.HOME / "watcher.pid").write_text(str(os.getpid()))
     yield
     if not app.state.demo:
@@ -28,6 +29,7 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.state.demo = False
+app.include_router(jobs.router)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 

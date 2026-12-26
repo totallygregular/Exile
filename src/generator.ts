@@ -1,8 +1,13 @@
-import { amount, keywords, priceKey, type Edits } from "./architect";
+import {
+  amount,
+  keywords,
+  priceKey,
+  normal,
+  plain,
+} from "./generator-utils.ts";
+import type { Edits } from "./architect";
 import type { Part } from "./changes";
-import { normal } from "./stash-model";
-import { plain, type Atlas, type TreeNode } from "./tree-model";
-
+import type { Atlas, TreeNode } from "./tree-model";
 type Gem = {
   name: string;
   id: string;

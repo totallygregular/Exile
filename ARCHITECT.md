@@ -2,9 +2,44 @@
 
 Open **Architect** at [poe.gregular.org](https://poe.gregular.org/) or in the Windows companion. Choose the league and character. The import date matters. Check the equipment and passive changes if you have updated the character since the simulation.
 
+## Automatic level 85 simulations
+
+Open **Architect → Generate**, choose a main skill or leave it on Automatic, and enter a brief such as `Movement + poison`. Press **Simulate at 85**. This submits one request. You can close the tab or turn off the phone. On return, choose the same league and character and open **Recent simulations**. You can queue a brief while the companion is offline. The website needs a connection to submit it.
+
+### Enable once on Windows
+
+Use the linked PC and a trusted PoB2 installation. Exit the previous companion first. For a foreground server, press Ctrl+C in its window. For the background launcher, use its Stop action. Run these commands individually from the Exile checkout and stop if any fails.
+
+```powershell
+git pull --ff-only
+uv sync --frozen --python 3.13
+npm.cmd ci
+npm.cmd run build
+uv run --frozen python -m exile enable-simulations
+uv run --frozen python -m exile serve
+```
+
+Use Node 22.18 or later. The folder picker needs the PoB2 engine directory containing `HeadlessWrapper.lua`, `Launch.lua`, `lua51.dll`, `changelog.txt` and the matching dependencies. You can also pass its full path as a quoted argument after `enable-simulations`. Use an engine you trust. This runs its local Lua and native code. Avoid selecting your saved builds directory or the GUI bridge. The setup runs a synthetic Spark test before saving just the folder name in `%LOCALAPPDATA%\Exile\simulation-engine.txt`. If setup fails, check the chosen folder, version and Node installation. An optional `EXILE_POB_ENGINE` environment variable overrides the saved folder.
+
+Leave the updated companion running or use the usual startup shortcut instead of the foreground server. Do not run both on port 7321. The game and PoB2 window can stay closed. To disable calculations, remove the saved path and any override, then restart the companion. This leaves account sync intact.
+
+### Reading the comparison
+
+- Every automatic run uses level 85. Default budgets are 108 ordinary and 8 ascendancy points for an ascended character. Adjust both for your quest and trial progress. These are hypothetical builds with generated gear. Imported level and reused gear remain available for manual exports.
+- The worker regenerates up to 12 builds with the local catalogue and tests each against a normal enemy and pinnacle boss. The brief uses structured fields and keyword matching. It cannot submit files, scripts, a custom engine or an arbitrary PoB recipe to your PC.
+- Rank by damage, maximum hit taken or known cost. **Pin baseline** shows changes against the selected build. Each result lists defences, supports, items and reported problems. Missing encounter pairs, changed setups and reported attribute, Spirit and first-cast mana failures are unranked. Some unsupported or zero-hit setups may be skipped entirely. A nonzero result does not guarantee that a skill can be used against a particular target.
+- Normal enemy DPS is a hit measurement, not a map completion time. Boss DoT and combined DPS are shown separately when PoB2 provides them. The single-skill rhythm uses the longer of the reported cooldown and inverse skill rate. The mana estimate divides unreserved mana by net drain and ignores recovery other than regeneration. Multi-skill rotation timing, sustained uptime and conditional mechanics still need testing.
+- For a cost snapshot, choose **Generate builds** first and enter whole estimates in **Price this draft**. Automatic runs save only relevant estimates in the selected currency with that request. A cap excludes unknown or excessive costs. Leave it blank to simulate unpriced builds. There is no live trade feed. **Run same brief again** reuses those estimates.
+- **Review in Build Lab** opens a Concept for a ranked build. Review it before saving. **Save all results** downloads a private archive for further use. The history selector shows the latest 30 requests per character and league. Remove runs individually when finished. Simulation history is separate from account history and its backups.
+
+### If a run stays queued
+
+Check that the PC is awake, the updated companion is running, the local Spark test passed and the linked account has synced. Unlinked installations use a separate local `architect.sqlite3` queue. They cannot process phone requests. Demo mode never starts an engine. The linked companion checks about every 15 seconds and handles one job at a time. There is a limit of ten active jobs per account. A running job interrupted for ten minutes can be reclaimed up to two more times. Cancelling a run discards late results, even if a calculation is finishing locally. An interrupted or incompatible job can be retried after correcting setup.
+
+
 ## Generate builds from a brief
 
-Choose **Architect → Generate** with an imported character. No saved PoB setup is required. The generator takes the character's class, ascendancy, level and an estimate of allocated points. It leaves the actual character, stash and currency alone.
+Choose **Architect → Generate** with an imported character. No saved PoB setup is required. The generator takes the character's class and ascendancy. Level 85 is the default. Select the imported level for a manual run using estimated allocated points. It leaves the actual character, stash and currency alone.
 
 1. Pick **Automatic** and try `Movement + poison`, or select **Spark** and require `Rapid Casting`. Use a plus sign or comma between terms. The generator looks for each term across descriptions, equipment and passives. Movement, dash, spell, attack, projectile and melee terms constrain the main skill. Exclude unwanted names or mechanics in the second field. Text matches are leads. Check which effect actually enables an ailment, trigger or conversion.
 2. Choose a priority, available sockets and point limits. **Build a unique gear set** fills supported armour and jewellery slots where possible. **Weapon and one unique** isolates the core interaction. To test a different skill on familiar equipment, use **Add simulations**, choose **Keep PoB armour and jewellery** and select that simulation. Its active armour and jewellery are copied without unique IDs. Weapons, skills, passives, encounter settings, notes and old numbers are discarded.
@@ -28,7 +63,7 @@ To rebuild the catalogue, use a clean checkout of the pinned upstream revision. 
 2. Enter required skill, support or item names separated by `+` or commas. Each term must match an enabled gem or equipped item name. Pick a goal and add hard limits. Start with **Comfort** and a two-button limit to look for a simpler rotation. Try **Fortress** with a minimum energy shield, then **Damage** to see the trade-off.
 3. Enter whole extra costs in **Prices & setup**. For an ordinary PoB export, enter the total change cost and the number of active buttons. Use zero only for a verified owned change. A blank spend limit leaves unknown costs visible. Any limit, including zero, excludes unpriced changes. **Value** always needs prices. A missing balance is unknown. Stash matches are name hints only. Check rolls, reservations and refund costs separately.
 4. Choose a point or a ranked row and click **Set baseline**. The comparison shows differences from the pinned setup, even if subsequent constraints exclude it. Matching names in the same archive allow comparing the same setup in a second encounter. Open **Loadout, passive changes & encounter results** for details. Overlapping points remain individually selectable in the ranking.
-5. **PoB export** downloads a copy. Open it as a separate build. **Review in Build Lab** opens a new Concept draft. Review costs and assumptions before saving. To keep a whole search in the account, attach its `.xarch` file to a plan assigned to this character. Local files, prices and filters are temporary. Leaving this view or changing character clears the working comparison.
+5. **PoB export** downloads a copy. Open it as a separate build. **Review in Build Lab** opens a new Concept draft. Review costs and assumptions before saving. To keep a whole search in the account, attach its `.xarch` file to a plan assigned to this character. Local files, unsubmitted prices and filters are temporary. Leaving this view or changing character clears the working comparison.
 
 ## Generate a search
 

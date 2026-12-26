@@ -1,0 +1,109 @@
+import type { Trial } from "./architect";
+import type { JobSpec } from "./job-spec";
+import { amount, priceKey } from "./generator-utils";
+import { encounters } from "./generator";
+
+function weakest(t: Trial) {
+  const values = ["Fire", "Cold", "Lightning"].map(
+    (k) => t.stats[k + "MaximumHitTaken"],
+  );
+  if (values.every((v): v is number => v != null)) return Math.min(...values);
+}
+function cost(t: Trial, s: JobSpec) {
+  const values = t.needs.map((n) => amount(s.prices[priceKey(s.unit, n)]));
+  if (values.length && values.every((v): v is number => v !== null))
+    return values.reduce((a, b) => a + b, 0);
+}
+// Accept paired results only when the generated configuration is identical.
+const identity = (t: Trial) =>
+  JSON.stringify([
+    t.baseClass,
+    t.ascendancy,
+    t.level,
+    t.main,
+    t.tree,
+    t.nodes,
+    t.skills,
+    t.modifiers,
+    t.needs,
+    t.engine,
+    t.xml.match(/<AttributeOverride[^>]*>/)?.[0],
+  ]);
+export function comparisons(trials: Trial[], spec: JobSpec) {
+  const groups = new Map<string, Trial[]>();
+  for (const t of trials) {
+    const group = groups.get(t.name) ?? [];
+    group.push(t);
+    groups.set(t.name, group);
+  }
+  return Array.from(groups, ([name, pair]) => {
+    const n = pair.find((t) => t.scenario === encounters.None);
+    const b = pair.find((t) => t.scenario === encounters.Pinnacle);
+    const sample = b ?? pair[0];
+    const flags = new Set(pair.flatMap((t) => t.warnings));
+    if (pair.length !== 2 || !n || !b) flags.add("Missing encounter");
+    else if (identity(n) !== identity(b)) flags.add("Changed setup");
+    if (
+      pair.some(
+        (t) =>
+          t.level !== 85 ||
+          t.tree !== "1_0" ||
+          t.baseClass !== spec.base ||
+          (t.ascendancy === "None" ? "" : t.ascendancy) !== spec.asc,
+      )
+    )
+      flags.add("Profile mismatch");
+    const price = cost(sample, spec);
+    if (spec.budget !== "" && (price == null || price > Number(spec.budget)))
+      flags.add("Budget not verified");
+    return {
+      name,
+      flags: [...flags],
+      sample,
+      normal: n,
+      boss: b,
+      price,
+      normalHit: n?.stats.TotalDPS,
+      bossHit: b?.stats.TotalDPS,
+      bossCombined: b?.stats.CombinedDPS,
+      physical: b?.stats.PhysicalMaximumHitTaken,
+      elemental: b && weakest(b),
+      chaos: b?.stats.ChaosMaximumHitTaken,
+    };
+  });
+}
+export type Comparison = ReturnType<typeof comparisons>[number];
+export const criteria = {
+  bossHit: "Pinnacle hit DPS",
+  normalHit: "Normal hit DPS",
+  bossCombined: "Pinnacle combined DPS",
+  physical: "Physical max hit",
+  elemental: "Weakest elemental max hit",
+  chaos: "Chaos max hit",
+  price: "Lowest known cost",
+};
+export type Metric = keyof typeof criteria;
+export function rank(rows: Comparison[], metric: Metric) {
+  return [...rows].sort((a, b) => {
+    if (!!a.flags.length !== !!b.flags.length) return a.flags.length ? 1 : -1;
+    const x = a[metric],
+      y = b[metric];
+    if (x == null || y == null) return Number(x == null) - Number(y == null);
+    return metric === "price" ? x - y : y - x;
+  });
+}
+export function cadence(t: Trial) {
+  const {
+    Speed: s,
+    Cooldown: cd,
+    ManaUnreserved: pool,
+    ManaCost: cost,
+  } = t.stats;
+  const interval = s && s > 0 ? Math.max(1 / s, cd ?? 0) : undefined;
+  const drain = t.net != null && t.net < 0 ? -t.net : undefined;
+  const seconds =
+    drain && pool != null && cost != null && cost > 0 && pool >= cost
+      ? pool / drain
+      : undefined;
+  return { interval, seconds };
+}

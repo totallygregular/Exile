@@ -29,6 +29,7 @@ try {
   await insecure.close();
   const page = await browser.newPage({ serviceWorkers: "block" });
   let reads = 0;
+  let simulation;
   const owner = "11111111-1111-1111-1111-111111111111";
   const events = [
     {
@@ -52,7 +53,7 @@ try {
       path = new URL(r.url()).pathname;
     const headers = {
       "access-control-allow-origin": "*",
-      "access-control-allow-methods": "POST, GET, OPTIONS",
+      "access-control-allow-methods": "POST, GET, OPTIONS, PATCH, DELETE",
       "access-control-allow-headers": "*",
       "content-type": "application/json",
     };
@@ -71,6 +72,32 @@ try {
       return send({}, 403);
     if (path === "/auth/v1/logout") return send({});
     if (path === "/rest/v1/exile_owner") return send({ user_id: owner });
+    if (path === "/rest/v1/architect_jobs") {
+      if (r.method() === "POST") {
+        simulation = {
+          ...r.postDataJSON(),
+          id: crypto.randomUUID(),
+          created_at: new Date().toISOString(),
+          status: "queued",
+          attempt: 0,
+        };
+        return send({ id: simulation.id }, 201);
+      }
+      if (r.method() === "PATCH") {
+        simulation.status = r.postDataJSON().status;
+        return send([{ id: simulation.id }]);
+      }
+      if (r.method() === "GET") {
+        const filters = new URL(r.url()).searchParams;
+        if (
+          filters.get("league") !== "eq.Standard" ||
+          filters.get("character_id") !== "eq.test-caster" ||
+          filters.get("select").includes("archive")
+        )
+          return send({}, 403);
+        return send(simulation ? [simulation] : []);
+      }
+    }
     if (path === "/rest/v1/events") {
       reads++;
       if (r.method() === "POST") {
@@ -171,6 +198,19 @@ try {
     version: 2,
     data: { passiveTracker: null },
   });
+  await page.locator("nav").getByText("Architect").click();
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  await page.getByText("Simulate at 85", { exact: true }).click();
+  await expect(page.locator(".sim-state")).toHaveText("queued");
+  expect(simulation.spec).toMatchObject({
+    version: 1,
+    base: "Sorceress",
+    points: 108,
+    ascPoints: 0,
+  });
+  expect(simulation.spec).not.toHaveProperty("carry");
+  await page.getByText("Cancel simulation").click();
+  await expect(page.locator(".sim-state")).toHaveText("cancelled");
   await page.getByLabel("Settings").click({ timeout: 5000 });
   await page.route(url + "/auth/v1/logout**", (route) =>
     route.fulfill({

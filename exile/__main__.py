@@ -19,6 +19,7 @@ def main():
             "retry",
             "link",
             "view-login",
+            "enable-simulations",
         ],
     )
     parser.add_argument("file", nargs="?", type=Path)
@@ -31,6 +32,10 @@ def main():
     from . import store as s
     from . import sync
 
+    if args.action == "enable-simulations":
+        from .simulations import enable
+
+        return enable(args.file)
     if args.action == "view-login":
         from .credentials import view_login
 

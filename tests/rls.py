@@ -30,7 +30,41 @@ do $$begin
  begin delete from events; raise exception 'delete granted'; exception when insufficient_privilege then null;end;
  begin update events set data='{}';raise exception 'update granted';exception when insufficient_privilege then null;end;
 end$$;
+insert into architect_jobs(character_id,league,spec) values('fixture','A','{"version":1}');
+do $$declare j record;
+begin
+ select * into strict j from claim_architect_job();
+ if j.attempt<>1 or exists (select from claim_architect_job()) then raise exception 'double claim'; end if;
+ begin update architect_jobs set attempt=2; raise exception 'lease forgery'; exception when insufficient_privilege then null;end;
+ update architect_jobs set status='cancelled' where id=j.id;
+ update architect_jobs set status='complete',archive='XARCH1:test',tried=1 where status='running' and attempt=j.attempt;
+ if found then raise exception 'cancel lost'; end if;
+ delete from architect_jobs where id=j.id;
+ insert into architect_jobs(character_id,league,spec) values('fixture','B','{"version":1}');
+ perform 1 from claim_architect_job();
+end$$;
+reset role;
+alter table architect_jobs disable trigger job_transition;
+update architect_jobs set updated_at=now()-interval '15 minutes';
+alter table architect_jobs enable trigger job_transition;
+set role authenticated;
+do $$declare j record;
+begin
+ select * into strict j from claim_architect_job();
+ if j.attempt<>2 then raise exception 'stale recovery';end if;
+ update architect_jobs set status='failed',failure='lost' where id=j.id and attempt=1;
+ if found then raise exception 'stale write';end if;
+ update architect_jobs set status='complete',archive='XARCH1:test',tried=2 where id=j.id and attempt=2;
+ if not found then raise exception 'publish';end if;
+ insert into architect_jobs(character_id,league,spec) values('fixture','A','{"version":1}');
+end$$;
 set request.jwt.claim.sub='00000000-0000-0000-0000-000000000002';
+do $$begin
+ if exists(select from architect_jobs) or exists(select from claim_architect_job()) then raise exception 'foreign jobs';end if;
+ begin insert into architect_jobs(character_id,league,spec) values('foreign','A','{"version":1}'); raise exception 'foreign insert';exception when insufficient_privilege then null;end;
+ update architect_jobs set status='cancelled';
+ if found then raise exception 'foreign update';end if;
+end$$;
 do $$begin
  if exists(select from events) or exists(select from exile_owner) then raise exception 'cross-account read';end if;
  begin insert into events(id,kind,subject,version,at,source,data) values(gen_random_uuid(),'note','intruder',1,now(),'web','{"notes":"","goals":[]}');raise exception 'cross-account write';exception when insufficient_privilege then null;end;
@@ -40,6 +74,8 @@ end$$;
 reset request.jwt.claim.sub;
 set role anon;
 do $$begin
+ begin perform 1 from claim_architect_job();raise exception 'anon claim';exception when insufficient_privilege then null;end;
+ begin perform 1 from architect_jobs;raise exception 'anon jobs';exception when insufficient_privilege then null;end;
  begin perform 1 from events;raise exception 'anon read';exception when insufficient_privilege then null;end;
  begin perform 1 from exile_owner;raise exception 'anon owner';exception when insufficient_privilege then null;end;
  begin insert into events default values;raise exception 'anon write';exception when insufficient_privilege then null;end;

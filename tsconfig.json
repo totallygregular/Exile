@@ -10,10 +10,14 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"],
     "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
     "noEmit": true
   },
   "files": [
     "src/main.tsx",
+    "scripts/generate-job.ts",
+    "src/jobs.test.ts",
+    "tests/jobs.spec.ts",
     "src/generator.test.ts",
     "src/generation-worker.ts",
     "src/theory.test.ts",

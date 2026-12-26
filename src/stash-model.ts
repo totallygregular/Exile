@@ -1,3 +1,4 @@
+import { normal } from "./generator-utils";
 import { type Entry, parseItem } from "./domain";
 import { artwork } from "./loadout";
 
@@ -12,8 +13,7 @@ export type Graphic = {
 export type Catalogue = ReturnType<typeof catalogue>;
 export type Parsed = NonNullable<ReturnType<typeof parseItem>>;
 export type Stored = { e: Entry<"item">; p: Parsed };
-export const normal = (s: string) =>
-  s.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+export { normal };
 export const uniqueKey = (s: string) => normal(s).replace(/^the /, "");
 export function catalogue(rows: Graphic[]) {
   const uniques = new Map<string, Graphic>();

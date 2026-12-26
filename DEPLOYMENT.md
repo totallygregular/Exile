@@ -4,7 +4,7 @@
 
 Use the dedicated **Exile** project in the Gregular Free organization. The initial migration has already been applied to the original Exile project. Do not rerun it there. Never repurpose another project. Stop if project creation or hosting requires a paid plan.
 
-For a fresh recovery project, create Exile on Free, enable Data API and leave automatic grants off. Apply [the SQL migration](supabase/migrations/202612180001_account.sql) once through the SQL editor or migrations CLI. Provision a confirmed email/password user in Authentication, then disable new signups. Check that both the email and Auth UUID belong to the owner. Run the following only for that user in the dedicated project's SQL editor after replacing both values.
+For a fresh recovery project, create Exile on Free, enable Data API and leave automatic grants off. Apply the [account migration](supabase/migrations/202612180001_account.sql) then the [simulation queue migration](supabase/migrations/202612260001_architect_jobs.sql) once in order through the SQL editor or migrations CLI. Provision a confirmed email/password user in Authentication, then disable new signups. Check that both the email and Auth UUID belong to the owner. Run the following only for that user in the dedicated project's SQL editor after replacing both values.
 
 ```sql
 insert into public.exile_owner(user_id)
@@ -15,7 +15,9 @@ and email_confirmed_at is not null;
 select count(*) as allowed_owners from public.exile_owner;
 ```
 
-Exactly one owner must be listed. [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security) protects both tables. The owner can read and append events. Clients cannot delete or update history or change membership. The private sequence trigger serializes cursor assignment across writers. Revision collisions stop stale writes. Competing offline edits are retained in the local conflicts log. Use the JSON export to review and explicitly reapply the intended values. The source tag and timestamp identify the submitting client and are not a cryptographically verified audit trail.
+Exactly one owner must be listed. [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security) protects all three tables. The owner can read and append events. Clients cannot delete or update history or change membership. The private sequence trigger serializes cursor assignment across writers. Revision collisions stop stale writes. Competing offline edits are retained in the local conflicts log. Use the JSON export to review and explicitly reapply the intended values. The source tag and timestamp identify the submitting client and are not a cryptographically verified audit trail.
+
+The simulation queue is separate from account events. Existing projects with only the account migration need just the simulation migration before publishing this client. The owner can submit, read, cancel or remove runs. An invoker-rights function claims the next available request under the same owner policies. The worker conditionally publishes to its current attempt. No new credentials, storage bucket or scheduled database tasks are required. For rollback, stop the companion and roll back the client. Leave queued work intact.
 
 On Windows, run `uv run python -m exile link` to verify the owner and store the app password with Windows Credential Manager. Enter the project URL, publishable key and Auth user credentials at the local prompts. Use `scripts/worker.env.example` as a reference. The worker reads `%LOCALAPPDATA%\Exile\.env`. Prefer the credential store over the optional environment password. Restarting the linked companion enables uploads of the entire account, including pending local records. To go local only, stop Exile, move that configuration aside and restart with no EXILE_URL environment variable. Changing projects on an already bound SQLite file is rejected.
 

@@ -90,7 +90,7 @@ def generate(recipe, folder):
 
 
 def calculate(engine, folder, count):
-    # Only the local operator selects the engine. No browser or network entry point.
+    # Only the local operator selects the engine. The queue regenerates recipes locally.
     if os.name != "nt":
         raise RuntimeError("Local PoB2 calculations require the Windows installation")
     previous = Path.cwd()
@@ -158,6 +158,12 @@ for i = 1, %d do
             effects:write(effect.grantedEffect.id, "\\n")
         end
         effects:close()
+        local cooldown = build.calcsTab.mainEnv.player.output.Cooldown
+        if type(cooldown) == "number" and cooldown > 0 then
+            local cd = assert(io.open(file .. ".cooldown", "wb"))
+            cd:write(tostring(cooldown))
+            cd:close()
+        end
     end
 end
 """ % (count, b"true" if (folder / "generated").exists() else b"false")
@@ -291,6 +297,13 @@ def measure(engine, folder, inputs, generated):
                 f"PoB did not return positive main skill DPS for variant {i}"
             )
         if generated:
+            cd = folder / f"{i}.cooldown"
+            if cd.is_file() and not any(n.get("stat") == "Cooldown" for n in stats):
+                value = float(cd.read_text(encoding="ascii"))
+                if math.isfinite(value) and value > 0:
+                    stats.append(
+                        ET.Element("PlayerStat", stat="Cooldown", value=str(value))
+                    )
             effects = (folder / f"{i}.effects").read_text(encoding="utf8").splitlines()
             try:
                 validate_generated(root, calculated, effects)

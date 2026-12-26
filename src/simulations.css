@@ -1,0 +1,156 @@
+.sim-panel {
+  min-width: 0;
+  scroll-margin-top: 90px;
+  container-type: inline-size;
+}
+.sim-panel .sectionHead button {
+  margin-left: auto;
+  min-height: 0;
+  color: var(--muted);
+}
+.sim-select,
+.sim-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sim-select label {
+  flex: 1;
+  min-width: 0;
+}
+.sim-select select {
+  max-width: 100%;
+}
+.sim-state {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 0.8rem;
+  font-weight: 650;
+  border: 1px solid currentColor;
+  padding: 5px 9px;
+  border-radius: 3px;
+  align-self: end;
+  margin-bottom: 5px;
+}
+.sim-state.complete,
+.sim-good,
+.sim-summary strong {
+  color: var(--teal);
+}
+.sim-summary {
+  border-block: 1px solid var(--rule);
+  padding: 10px 0;
+  color: var(--muted);
+}
+.sim-list {
+  display: grid;
+  gap: 6px;
+}
+.sim-list button {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) repeat(3, minmax(0, 1fr));
+  text-align: left;
+  justify-content: stretch;
+  padding: 10px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #0d101378;
+  font-variant-numeric: tabular-nums;
+  gap: 8px;
+}
+.sim-list button[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: #f4ce8e;
+  background: #bea56a14;
+}
+.sim-list button:hover {
+  background: #bea56a1a;
+}
+.sim-list span {
+  min-width: 0;
+}
+.sim-list small,
+.sim-grid small {
+  display: block;
+  line-height: 1.25;
+  font-weight: 400;
+  margin-bottom: 2px;
+}
+.sim-list .sim-name small {
+  display: inline;
+  margin-right: 4px;
+  color: var(--teal);
+}
+.sim-wide {
+  grid-column: 1/-1;
+  font-size: 0.91rem;
+}
+.sim-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+}
+.sim-grid > div {
+  background: #15191c;
+  padding: 10px;
+}
+.sim-grid strong {
+  font-size: 1.22rem;
+  font-variant-numeric: tabular-nums;
+}
+.sim-state.failed,
+.sim-panel .sim-warn {
+  color: #f9ad92;
+}
+.sim-panel details p,
+.sim-panel .sim-detail p {
+  margin: 5px 0;
+  color: #ccc6bb;
+}
+.sim-panel details code {
+  color: var(--teal);
+  white-space: normal;
+}
+.sim-panel summary {
+  color: #dfbd83;
+  cursor: pointer;
+}
+.sim-panel .tc-card svg {
+  width: 17px;
+  vertical-align: middle;
+}
+@container (max-width:650px) {
+  .sim-list button {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 9px;
+  }
+  .sim-list .sim-name {
+    grid-column: 1/-1;
+  }
+  .sim-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sim-panel .arch-inset {
+    padding: 13px;
+  }
+}
+@container (max-width:420px) {
+  .sim-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sim-list small {
+    font-size: 0.76rem;
+  }
+  .sim-select label {
+    flex-basis: 100%;
+  }
+}
+
+.sim-anchor,
+.sim-list {
+  scroll-margin-top: 80px;
+}

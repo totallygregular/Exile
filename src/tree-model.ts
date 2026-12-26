@@ -1,3 +1,4 @@
+import { plain } from "./generator-utils";
 import type { Character, Snapshot } from "./domain";
 
 export type Point = { x: number; y: number };
@@ -36,8 +37,7 @@ export type VisibleNode = TreeNode & {
 };
 export type Branch = { a: VisibleNode; b: VisibleNode; radius: number };
 export type Tree = ReturnType<typeof treeFor>;
-export const plain = (s: string) =>
-  s.replace(/\[([^\]|]*\|)?([^\]]+)\]/g, "$2");
+export { plain };
 export type TreeSource = Pick<Snapshot, "base" | "ascendancy" | "nodes"> &
   Pick<Character, "passives">;
 export function treeFor(

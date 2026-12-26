@@ -4,11 +4,14 @@ import {
   BookOpen,
   DraftingCompass,
   FlaskConical,
+  Gauge,
   Sparkles,
 } from "lucide-react";
 import { priceKey, type Edits, type Filters, type Trial } from "./architect";
 import { loadout } from "./changes";
 import { character, download, orbs, type Snap } from "./domain";
+import { SimulationPanel, useQueue } from "./simulation-page";
+import { makeSpec } from "./job-spec";
 import { Panel } from "./ui";
 import { useAtlas } from "./passive-map";
 import { plain, type Atlas } from "./tree-model";
@@ -103,11 +106,12 @@ function Studio({
       ascPoints: Math.min(8, taken.filter((n) => n.asc === asc).length),
     };
   }, [atlas, c, asc]);
+  const queue = useQueue(c.id, c.league);
+  const standard = { level: 85, points: 108, ascPoints: asc ? 8 : 0 };
   const [b, set] = useState<Brief>({
     base,
     asc,
-    level: c.level,
-    ...starts,
+    ...standard,
     links: 4,
     main: "",
     include: "",
@@ -243,6 +247,27 @@ function Studio({
               </p>
             </div>
             <fieldset disabled={busy} className="stack">
+              {c.level !== 85 && (
+                <label>
+                  Build level
+                  <select
+                    value={b.level}
+                    onChange={(e) =>
+                      edit({
+                        ...(e.target.value === "85"
+                          ? standard
+                          : { ...starts, level: c.level }),
+                        main: "",
+                      })
+                    }
+                  >
+                    <option value={85}>85 · Standard comparison</option>
+                    <option value={c.level}>
+                      {c.level} · Imported level (manual)
+                    </option>
+                  </select>
+                </label>
+              )}
               <label>
                 Main skill
                 <select
@@ -381,7 +406,7 @@ function Studio({
                 skill and no weapon swaps.
               </small>
               <label>
-                Encounter
+                Manual export encounter
                 <select
                   value={target}
                   onChange={(e) => encounter(e.target.value as Enemy | "Both")}
@@ -422,7 +447,42 @@ function Studio({
               <small>
                 Shared with Compare. A cap blocks unpriced drafts from export.
               </small>
-              <button className="primary" onClick={run}>
+              {b.level === 85 && b.loadout !== "Reuse" ? (
+                <>
+                  <button
+                    className="primary"
+                    disabled={queue.busy}
+                    onClick={() =>
+                      void queue.submit(() =>
+                        makeSpec(
+                          data.revision,
+                          b,
+                          unit,
+                          budget,
+                          prices,
+                          results,
+                        ),
+                      )
+                    }
+                  >
+                    <Gauge />{" "}
+                    {queue.busy ? "Updating queue…" : "Simulate at 85"}
+                  </button>
+                  <small>
+                    Runs normal and pinnacle encounters on your linked PC. No
+                    download needed. Generate first to enter price estimates.
+                  </small>
+                  {queue.error && (
+                    <span className="sim-warn">{queue.error}</span>
+                  )}
+                </>
+              ) : (
+                <small>
+                  Automatic runs use level 85 and generated gear. Manual exports
+                  support custom gear and your imported level.
+                </small>
+              )}
+              <button onClick={run}>
                 <Sparkles />
                 {busy ? "Generating…" : "Generate builds"}
               </button>
@@ -432,6 +492,7 @@ function Studio({
         </Panel>
       </div>
       <div className="stack">
+        <SimulationPanel queue={queue} character={c} />
         <Panel
           icon={FlaskConical}
           title="Candidate builds"
