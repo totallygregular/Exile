@@ -528,7 +528,8 @@ export function trialPlan(
           (n) =>
             amount(prices[priceKey(unit, n)]) == null &&
             !(
-              t.lab?.report.unit === unit &&
+              t.lab &&
+              t.lab.report.unit === unit &&
               t.lab.quote.lines.some(
                 (line) => line.name === n && line.price != null,
               )
