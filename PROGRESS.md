@@ -15,6 +15,9 @@ The repository began empty. Keep private downloads, account databases and secret
 - [x] Visual stash grid, unique catalogue and per-league currency slots with keyboard, touch and list access
 - [x] Architect character and encounter selection, PoB2 variant generator and offline Windows calculator
 - [x] Interactive damage, survival, comfort and price comparisons, Build Lab drafts, private archive support and fixture tests
+- [x] Architect discovery across saved alternatives, controlled item swaps, respec budgets and passive ordering
+- [x] Field test journal and Build DNA ranking, patch note matching against character and saved plans
+- [x] Synthetic tests for search downloads, upgrade controls, respec pricing and order, journal persistence, mobile views and patch evidence
 - [x] Six-act campaign checklist, per-character journal progress, milestone guide and equipment, support and passive comparisons
 - [x] Fixture checks for character isolation, revision conflicts, permanent rewards, optional steps, search and mobile guide
 - [x] Installable frontend, original art, mobile and ultrawide refinement

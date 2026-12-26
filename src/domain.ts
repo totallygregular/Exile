@@ -39,12 +39,39 @@ const name = z.string().trim().min(1).max(180),
   text = z.string().max(100000),
   amount = z.number().int().min(0).max(9e12);
 export const trade = /^https:\/\/(www\.)?pathofexile\.com\/trade2?\//;
+const shortLabel = z.string().trim().min(1).max(350);
+const seconds = z.number().int().positive().max(86400);
+export const runSchema = z
+  .object({
+    id: z.uuid(),
+    league: name,
+    snapshot: name,
+    at: z.iso.datetime(),
+    setup: shortLabel,
+    skill: shortLabel,
+    encounter: shortLabel,
+    course: name,
+    mapSeconds: seconds.nullable(),
+    bossSeconds: seconds.nullable(),
+    deaths: z.number().int().min(0).max(999),
+    enjoyment: z.number().int().min(1).max(5),
+    dps: z.number().positive().nullable(),
+    hit: z.number().nonnegative().nullable(),
+    traits: z.array(z.string().trim().min(1).max(60)).max(20),
+    comment: z.string().max(400),
+  })
+  .refine(
+    (r) => r.mapSeconds !== null || r.bossSeconds !== null,
+    "Enter a map or boss time.",
+  );
+export type FieldRun = z.infer<typeof runSchema>;
 export const edits = {
   currency: z.object({ league: name, name, amount, reason: name }),
   note: z.object({
     notes: text,
     goals: z.array(name).max(100),
     campaign: z.array(name).max(512).optional(),
+    fieldRuns: z.array(runSchema).max(200).optional(),
     passiveTracker: z
       .object({
         snapshot: name,

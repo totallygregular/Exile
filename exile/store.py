@@ -85,7 +85,48 @@ class PassiveTracker(Strict):
     toggled: list[Annotated[int, Field(ge=0, le=2147483647)]] = Field(max_length=6000)
 
 
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=350)
+]
+Seconds = Annotated[int, Field(ge=1, le=86400)]
+
+
+class FieldRun(Strict):
+    id: Name
+    league: Name
+    snapshot: Name
+    at: Name
+    setup: Label
+    skill: Label
+    encounter: Label
+    course: Name
+    mapSeconds: Seconds | None
+    bossSeconds: Seconds | None
+    deaths: int = Field(ge=0, le=999)
+    enjoyment: int = Field(ge=1, le=5)
+    dps: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None
+    hit: Annotated[float, Field(ge=0, allow_inf_nan=False)] | None
+    traits: list[
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)
+        ]
+    ] = Field(max_length=20)
+    comment: str = Field(max_length=400)
+
+    @model_validator(mode="after")
+    def valid_run(self):
+        if str(UUID(self.id)) != self.id or not self.at.endswith("Z"):
+            raise ValueError("Invalid run identifier or UTC timestamp")
+        datetime.fromisoformat(self.at)
+        if self.mapSeconds is None and self.bossSeconds is None:
+            raise ValueError("Enter a map or boss time")
+        return self
+
+
 class Note(Strict):
+    fieldRuns: list[FieldRun] = Field(
+        default_factory=list, max_length=200, exclude_if=lambda rows: not rows
+    )
     notes: Text = ""
     goals: list[Name] = Field(default_factory=list, max_length=100)
     campaign: list[Name] = Field(default_factory=list, max_length=512)

@@ -6,6 +6,8 @@ A personal Path of Exile 2 PWA with a Windows companion, a local MCP server and 
 
 Use [Exile Architect](ARCHITECT.md) to generate and compare PoB2 experiments for an imported character. Open **Architect** in the app or **Compare in Architect** in Build Lab.
 
+Open [Architect tools](ARCHITECT.md#architect-tools) to search saved alternatives, price single-slot swaps, plan refunds, record field tests, learn playstyle preferences or check pasted patch notes. Update and restart the Windows companion before editing journals from multiple clients. New journal entries can contain field runs that older versions do not understand.
+
 Use **Campaign** to track the six-act PoE2 1.0 route. Select a character and pick an act. Each act expands independently. The numbered shortcuts focus one act. The search covers areas, objectives and rewards. Use **Permanent only** for a reward sweep and **Hide done** while playing. The story catch-up button leaves gold and optional steps unchecked. Optional steps never block completion.
 
 Campaign checkmarks belong to the character journal and sync with the account. They are manual. No quest completions are inferred from level or gear. The route includes side areas, returns to town and waypoints. Review the in-app source links and follow the game’s quest markers if an encounter moves. After upgrading an existing checkout, rebuild the web app and restart the Windows companion to pick up support for campaign progress.

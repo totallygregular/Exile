@@ -14,6 +14,8 @@
   },
   "files": [
     "src/main.tsx",
+    "src/theory.test.ts",
+    "tests/theory.spec.ts",
     "src/architect.test.ts",
     "src/campaign.test.ts",
     "src/inspector.test.ts",

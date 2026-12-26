@@ -341,3 +341,42 @@ class PoBClient:
             assert tools == called
 
     asyncio.run(run())
+
+
+def test_field_journal_validation_and_restore(tmp_path, monkeypatch):
+    imported(doc())
+    key = "test-Vaelith"
+    run = dict(
+        id="31dc0492-2086-45a1-b8a7-75c732623e7f",
+        league="Dawn of Ash",
+        snapshot="fixture",
+        at="2026-01-01T12:00:00.000Z",
+        setup="One",
+        skill="Spark",
+        encounter="Boss",
+        course="First",
+        mapSeconds=None,
+        bossSeconds=30,
+        deaths=0,
+        enjoyment=4,
+        dps=123.4,
+        hit=None,
+        traits=["Movement"],
+        comment="Test",
+    )
+    for edit in (
+        {"bossSeconds": None},
+        {"deaths": -1},
+        {"enjoyment": 0},
+        {"hit": float("nan")},
+    ):
+        with pytest.raises(ValueError):
+            s.save("note", key, {"fieldRuns": [{**run, **edit}]})
+    saved = s.save("note", key, dict(fieldRuns=[run], notes="Keep", campaign=["step"]))
+    with pytest.raises(ValueError):
+        s.save("note", key, dict(fieldRuns=[]), expected=0)
+    archive = tmp_path / "runs.json"
+    archive.write_text(json.dumps(web.account()))
+    monkeypatch.setattr(s, "DB", tmp_path / "restored")
+    s.restore(archive)
+    assert s.latest("note")[key] == saved

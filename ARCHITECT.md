@@ -35,3 +35,37 @@ Only compare like configurations. The main skill, encounter label and tree versi
 For repeatable multi-encounter searches, the calculator also accepts a trusted local JSON recipe. Supply `assumptions`, a list of `bases` and an optional list of `axes`. Each base has a PoB2 XML `file`, `scenario`, `name` and manual `buttons` count. Each axis is a list of options. The calculator takes one option from each axis per base. Use a short unique name for each configuration and reuse it only for the corresponding setup in another encounter.
 
 An option can add `buttons`, name additional purchases in `needs`, apply a `set` map of ElementTree paths to XML attributes, or `copy` a list of elements from a donor XML using `file`, `from` and `to`. Paths must each identify one element. Item replacements keep the destination ID. Resolve file paths relative to the recipe. The recipe can read local files and the engine contains executable code. Review both locally before running them. Never commit private recipes.
+
+## Architect tools
+
+Choose a character in Architect. **Field tests** and **Patch Detective** work immediately. For measured comparisons, add a PoB2 export with saved DPS or attach it to a Build Lab plan for that character and league. Prices, selections and loaded files last for this visit. Only explicit saves change account history.
+
+### Discovery
+
+Use **Find interactions** to combine names and mechanics with a plus sign or comma. For example, try `Spark + ignite`. Exile looks for all terms across active gems, class, ascendancy, equipped item text and allocated passives. **Exclude terms** removes matches. Compare's numeric limits and goal requirements still apply. The passive ideas below the results are text matches from the 1.0 tree. Check actual interactions and path cost in PoB.
+
+**Generate combinations for this search** tries the saved skill sets, item sets and trees within a single export. Use the same damaging main socket group position across skill sets. Check up to 512 candidate combinations and narrow the terms to export up to 128 matching trials. Skills, prices, playstyle and requirements need verification after calculation. Download the search, calculate it with the [Windows calculator](#generate-a-search) and add the resulting archive. The calculator rejects a batch if any variant lacks positive main-skill DPS. Split problematic setups or adjust the source sets and retry.
+
+### Upgrade Finder
+
+Start with the equipment you actually have. Add alternate items to additional item sets in the same PoB file. **Generate swap trials** exports a baseline and replacements, each changing one occupied slot. Calculate the file and open its archive. Choose its baseline, then enter prices from that baseline in the selected currency. Enter zero only for verified ownership. The browser does not retrieve live prices or execute trades.
+
+Upgrade Finder ranks positive gains per unit spent for DPS or physical maximum hit, with free gains first. Missing prices, changed skills, tree, jewel rolls, controls, level or more than one changed slot disqualify a comparison. Separate exports with different formatting or settings can fail this conservative check. Confirm the active weapon set, compatibility, sockets and rolls before using the result.
+
+### Respec Planner
+
+Choose a target across compatible measured builds. The starting point is the latest character import. Enter current in-game gold prices for regular and ascendancy refunds. Leave unknown prices blank. Review the IDs and verify requirements. The suggested order preserves graph connectivity on supported trees, with a count of spare points needed for that order. Specialised weapon sets, unknown paths and unsupported trees need manual review. Overrides, quest allowances and item-granted connectivity can affect the actual transition.
+
+Check each replacement or mark **Reuse** for a confirmed copy. Stash and equipped matches by name are hints only. Review reservations and quantities. Gem reuse uses names and quantities, so check levels and quality. Prices apply to matching slots and rolls across targets. The cheapest eligible target uses the entered item and missing gem prices instead of the total change prices from Compare. Select the priority for spending or refund gold. Gold and orbs remain separate. Crafting, selling old gear and levelling costs are excluded.
+
+### Field tests and Build DNA
+
+Save a map or boss time in seconds, deaths, enjoyment and tags against the character import or selected simulation. A course label should distinguish tiers, bosses and important modifiers. Matching labels, imports, setup names, skills, encounters and simulation values group together. Medians omit missing times. Save separate labels for materially different setups.
+
+The character journal holds up to 200 runs. Each save checks the current revision, preserves other journal fields and syncs through the existing account path. Removing a run excludes it from current results and preferences. Earlier revisions remain in account history and backups. Use the updated Windows companion and web client together to preserve these fields. A private backup is advisable before updating.
+
+Build DNA learns from the selected character and league. The displayed mean is the actual rating. Each tag gets two neutral observations for ranking. Discovery converts the mean adjusted rating of shared tags to a 0–100 fit. Unrated setups sort at neutral. Automatic tags are name and button-count hints. Manual tags from the latest matching measured setup take precedence. Correct them as you log runs.
+
+### Patch Detective
+
+Paste English notes, optionally add mechanics to the watch list, and select **Check impact**. Results show original lines and matching equipment, skills, passives, loaded simulations and saved plans from this league. It supports native guides, active PoB sets and Architect archives. Inspection stops after 512 plan variants and reports incomplete coverage. Exact phrase matches can miss renamed mechanics and indirect changes. Review the surrounding patch text before rebuilding. Pasted notes stay in this panel and are discarded when you leave it.

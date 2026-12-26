@@ -37,6 +37,7 @@ export type Trial = z.infer<typeof schema>["rows"][number] & {
   main: string;
   skills: string[][];
   gear: string[];
+  modifiers?: { name: string; text: string }[];
   nodes: number[];
   ascendancy: string;
   tree: string;
@@ -79,19 +80,18 @@ export function pobSections(xml: Document) {
   return { b, stats, groups, mainGroup, spec, itemSet, enemy };
 }
 
-function readVariant(
-  row: z.infer<typeof schema>["rows"][number],
-  batch: string,
-  index: number,
-  source: string,
-  engine: string,
-  assumptions: string,
-): Trial {
-  const xml = pobDocument(row.xml);
-  if (xml.documentElement.tagName !== "PathOfBuilding2")
-    throw Error("Expected PoB2");
-  const { b, stats, groups, mainGroup, spec, itemSet, enemy } =
-    pobSections(xml);
+export function activeSetup(
+  xml: Document,
+  {
+    groups,
+    mainGroup,
+    spec,
+    itemSet,
+  }: Pick<
+    ReturnType<typeof pobSections>,
+    "groups" | "mainGroup" | "spec" | "itemSet"
+  >,
+) {
   const gems = (group?: Element) =>
     Array.from(group?.querySelectorAll("Gem") || [])
       .filter((g) => g.getAttribute("enabled") !== "false")
@@ -104,9 +104,8 @@ function readVariant(
       : gems(mainGroup)[0] || "";
   if (
     !main ||
-    !stats.TotalDPS ||
-    stats.TotalDPS <= 0 ||
-    mainGroup.getAttribute("enabled") === "false"
+    mainGroup.getAttribute("enabled") === "false" ||
+    mainGroup.getAttribute("removed") === "true"
   )
     throw Error(
       "Select an active main skill and save in PoB2 with positive TotalDPS.",
@@ -114,7 +113,13 @@ function readVariant(
   const skills = [
     gems(mainGroup),
     ...groups
-      .filter((g) => g !== mainGroup && g.getAttribute("enabled") !== "false")
+      .filter(
+        (g) =>
+          g !== mainGroup &&
+          g.getAttribute("enabled") !== "false" &&
+          g.getAttribute("removed") !== "true" &&
+          g.querySelector("Gem")?.getAttribute("enabled") !== "false",
+      )
       .map(gems)
       .filter((g) => g.length),
   ];
@@ -133,6 +138,55 @@ function readVariant(
     .filter((i) => !/(Swap| Set \d+)$/.test(i.getAttribute("name") || ""))
     .map((i) => items.get(i.getAttribute("itemId")) || "")
     .filter(Boolean);
+  const rawItems = new Map(
+    Array.from(xml.querySelectorAll("Items > Item[id]"), (i) => [
+      i.getAttribute("id"),
+      i.textContent.trim(),
+    ]),
+  );
+  const modifiers = Array.from(itemSet?.querySelectorAll("Slot") ?? []).flatMap(
+    (slot) => {
+      if (/(Swap| Set \d+)$/.test(slot.getAttribute("name") || "")) return [];
+      const id = slot.getAttribute("itemId"),
+        name = items.get(id),
+        raw = rawItems.get(id);
+      if (!name || !raw) return [];
+      return [
+        {
+          name,
+          text: raw
+            .split(/\r?\n/)
+            .slice(2)
+            .filter((s) => !/^Unique ID:/i.test(s))
+            .join(" · "),
+        },
+      ];
+    },
+  );
+  return { main, skills, nodes, gear, modifiers };
+}
+
+function readVariant(
+  row: z.infer<typeof schema>["rows"][number],
+  batch: string,
+  index: number,
+  source: string,
+  engine: string,
+  assumptions: string,
+): Trial {
+  const xml = pobDocument(row.xml);
+  if (xml.documentElement.tagName !== "PathOfBuilding2")
+    throw Error("Expected PoB2");
+  const { b, stats, groups, mainGroup, spec, itemSet, enemy } =
+    pobSections(xml);
+  if (!stats.TotalDPS || stats.TotalDPS <= 0)
+    throw Error("Select a main skill with positive saved DPS");
+  const { main, skills, nodes, gear, modifiers } = activeSetup(xml, {
+    groups,
+    mainGroup,
+    spec,
+    itemSet,
+  });
   const warnings: string[] = [];
   const resist = [stats.FireResist, stats.ColdResist, stats.LightningResist];
   const elemental = resist.every((x): x is number => x !== undefined)
@@ -164,6 +218,7 @@ function readVariant(
     main,
     skills,
     gear,
+    modifiers,
     nodes,
     net,
     elemental,

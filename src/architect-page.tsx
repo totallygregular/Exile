@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { pobGemName } from "./gems";
 import {
+  Activity,
+  Compass,
+  Dna,
+  ScanSearch,
+  Route,
+  Swords,
   ArrowDownToLine,
   ArrowUpRight,
   BookOpen,
@@ -49,6 +55,22 @@ import {
   type Trial,
 } from "./architect";
 import "./architect.css";
+import { DnaPanel, FieldTests } from "./field-page";
+import { Discovery, PatchDetective } from "./discovery-page";
+import { UpgradeFinder, Respec } from "./change-page";
+import { cleanBuild } from "./changes";
+import "./theory.css";
+
+const tools = [
+  ["Compare", ChartScatter],
+  ["Discovery", Compass],
+  ["Upgrade Finder", Swords],
+  ["Respec Planner", Route],
+  ["Field tests", Activity],
+  ["Build DNA", Dna],
+  ["Patch Detective", ScanSearch],
+] as const;
+type Tool = (typeof tools)[number][0];
 
 const fmt = (x?: number | null) =>
   x == null ? "—" : x.toLocaleString("en-US", { maximumFractionDigits: 1 });
@@ -83,7 +105,7 @@ export function Architect() {
     );
   return (
     <Workshop
-      key={character(snap).id}
+      key={JSON.stringify([character(snap).id, character(snap).league])}
       snap={snap}
       available={available}
       pick={pick}
@@ -100,7 +122,7 @@ function Workshop({
   available: Snap[];
   pick: (id: string) => void;
 }) {
-  const { plans, go } = useApp();
+  const { plans } = useApp();
   const c = character(snap);
   const [files, setFiles] = useState<Source[]>([]);
   const [error, fail] = useState("");
@@ -125,12 +147,16 @@ function Workshop({
       ]),
     [files, plans, c.league, c.name],
   );
-  const eligible = trials.filter(
-    (t) =>
-      (!t.baseClass || !snap.data.base || t.baseClass === snap.data.base) &&
-      (!t.ascendancy ||
-        t.ascendancy === "None" ||
-        t.ascendancy === snap.data.ascendancy),
+  const eligible = useMemo(
+    () =>
+      trials.filter(
+        (t) =>
+          (!t.baseClass || !snap.data.base || t.baseClass === snap.data.base) &&
+          (!t.ascendancy ||
+            t.ascendancy === "None" ||
+            t.ascendancy === snap.data.ascendancy),
+      ),
+    [trials, snap],
   );
   const [group, change] = useState("");
   const groupName = (t: Trial) =>
@@ -235,40 +261,12 @@ function Workshop({
               ". Check the PoB2 main skill, saved DPS and file size. Use up to 512 results and 24 MB expanded."}
         </div>
       )}
-      {current ? (
-        <Workbench
-          key={eligible.find((t) => groupName(t) === current)?.main}
-          snap={snap}
-          trials={eligible.filter((t) => groupName(t) === current)}
-          all={eligible}
-        />
-      ) : (
-        <Panel title="Design your first comparison" icon={Sparkles}>
-          <div className="pad stack">
-            <h3>
-              {c.name} · {c.skills.length} imported skills
-            </h3>
-            <div className="arch-tags">
-              {c.skills.map((s, i) => (
-                <span key={i}>{s.typeLine}</span>
-              ))}
-            </div>
-            <p>
-              Use Add simulations to compare PoB2 XML files, export codes in
-              .txt files or a measured .xarch search. Select an active main
-              skill and save each version in PoB2 first. A character import
-              alone has no simulated damage.
-            </p>
-            <p>
-              Files stay in this view until you leave. To reuse a search, attach
-              it to a Build Lab plan for this character and league.
-            </p>
-            <button className="outline" onClick={() => go("Build Lab")}>
-              <BookOpen /> Open Build Lab
-            </button>
-          </div>
-        </Panel>
-      )}
+      <Workbench
+        snap={snap}
+        trials={eligible.filter((t) => groupName(t) === current)}
+        all={eligible}
+        switchGroup={(t) => change(groupName(t))}
+      />
     </div>
   );
 }
@@ -277,24 +275,41 @@ function Workbench({
   snap,
   trials,
   all,
+  switchGroup,
 }: {
   snap: Snap;
   trials: Trial[];
   all: Trial[];
+  switchGroup: (t: Trial) => void;
 }) {
-  const { balances, items, show } = useApp();
+  const { balances, items, show, notes, go } = useApp();
   const c = character(snap);
-  const [filters, set] = useState<Filters>({
-    ...defaults,
-    concept: trials[0].main,
-  });
+  const runs = (
+    notes.find((n) => n.subject === c.id)?.data.fieldRuns ?? []
+  ).filter((r) => r.league === c.league);
+  const [tab, open] = useState<Tool>("Compare");
+  const [settings, set] = useState<Filters>(defaults);
+  const [briefs, brief] = useState<Edits>({});
+  const main = trials[0]?.main ?? "";
+  const filters = {
+    ...settings,
+    concept: Object.hasOwn(briefs, main) ? briefs[main] : main,
+  };
   const [prices, price] = useState<Edits>({});
   const [actions, edit] = useState<Edits>({});
   const [selected, select] = useState("");
   const [pin, setPin] = useState("");
+  const [estimate, setEstimate] = useState({
+    regular: "",
+    asc: "",
+    quotes: {} as Edits,
+    verified: [] as string[],
+    order: "gear",
+  });
   const [more, expand] = useState(false);
   const { unit, goal, budget } = filters;
   function patch(d: Partial<Filters>) {
+    if (d.concept !== undefined) brief({ ...briefs, [main]: d.concept });
     set((f) => ({ ...f, ...d }));
     select("");
     expand(false);
@@ -316,6 +331,7 @@ function Workbench({
       rows.find((r) => r.trial.id === id) ??
       rows.find(
         ({ trial: t }) =>
+          t.main === prior?.main &&
           t.batch === prior?.batch &&
           t.name === prior.name &&
           t.tree === prior.tree,
@@ -366,7 +382,46 @@ function Workbench({
     };
     show({ type: "plan", draft });
   }
-  return (
+  function inspect(r: Result) {
+    switchGroup(r.trial);
+    if (tab === "Discovery" || tab === "Respec Planner")
+      brief({ ...briefs, [r.trial.main]: r.trial.main });
+    select(r.trial.id);
+    open("Compare");
+  }
+  const explore =
+    tab === "Discovery" || tab === "Respec Planner"
+      ? search(all, c, { ...filters, concept: "" }, prices, actions).results
+      : [];
+  const blank = (
+    <Panel title="Design your first comparison" icon={Sparkles}>
+      <div className="pad stack">
+        <h3>
+          {c.name} · {c.skills.length} imported skills
+        </h3>
+        <div className="arch-tags">
+          {c.skills.map((s, i) => (
+            <span key={i}>{s.typeLine}</span>
+          ))}
+        </div>
+        <p>
+          Use Add simulations to compare PoB2 XML files, export codes in .txt
+          files or a measured .xarch search. Select an active main skill and
+          save each version in PoB2 first. A character import alone has no
+          simulated damage.
+        </p>
+        <p>
+          Files stay in this view until you leave. To reuse a search, attach it
+          to a Build Lab plan for this character and league.
+        </p>
+        <button className="outline" onClick={() => go("Build Lab")}>
+          <BookOpen /> Open Build Lab
+        </button>
+      </div>
+    </Panel>
+  );
+  const comparing = trials.length > 0 && tab === "Compare";
+  const comparison = comparing && (
     <div className="arch-work">
       <aside className="stack">
         <Panel
@@ -720,6 +775,98 @@ function Workbench({
       </div>
     </div>
   );
+  return (
+    <>
+      <div role="group" aria-label="Architect tools" className="tc-tabs">
+        {tools.map(([label, Icon]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={tab === label}
+            onClick={() => open(label)}
+          >
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab !== "Compare" && (
+        <div className="tc stack">
+          {["Discovery", "Respec Planner", "Upgrade Finder"].includes(tab) &&
+            all.length > 0 && (
+              <div className="tc-line">
+                <small>
+                  Compare limits · {budget || "No cap"} {unit}
+                  {Object.entries(limits)
+                    .filter(([k]) => filters[k as keyof typeof limits] !== "")
+                    .map(
+                      ([k, label]) =>
+                        " · " + label + " " + filters[k as keyof typeof limits],
+                    )}
+                  {filters.sustain && " · Mana sustain"}
+                </small>
+                <button onClick={() => open("Compare")}>
+                  <SlidersHorizontal />
+                  Edit limits
+                </button>
+              </div>
+            )}
+          {tab === "Discovery" && (
+            <Discovery
+              rows={explore}
+              choose={inspect}
+              runs={runs}
+              snap={snap}
+              unit={unit}
+            />
+          )}
+          {tab === "Build DNA" && (
+            <DnaPanel runs={runs} discover={() => open("Discovery")} />
+          )}
+          {tab === "Field tests" && (
+            <FieldTests
+              key={JSON.stringify([snap.id, active?.trial.id])}
+              snap={snap}
+              runs={runs}
+              active={active}
+            />
+          )}
+          {tab === "Patch Detective" && (
+            <PatchDetective snap={snap} trials={all} />
+          )}
+          {tab === "Upgrade Finder" &&
+            (base ? (
+              <UpgradeFinder
+                rows={results}
+                base={base}
+                setBase={setPin}
+                filters={filters}
+                prices={prices}
+                edit={price}
+                choose={inspect}
+              />
+            ) : (
+              blank
+            ))}
+          {tab === "Respec Planner" &&
+            (base ? (
+              <Respec
+                estimate={estimate}
+                setEstimate={setEstimate}
+                snap={snap}
+                rows={explore}
+                active={active}
+                filters={filters}
+                choose={inspect}
+              />
+            ) : (
+              blank
+            ))}
+        </div>
+      )}
+      {tab === "Compare" && (comparison || blank)}
+    </>
+  );
 }
 
 function Stats({ result, baseline }: { result: Result; baseline: Result }) {
@@ -847,19 +994,7 @@ function Generate({ result }: { result: Result }) {
   const [trees, paths] = useState(false),
     [items, gear] = useState(false);
   const { doc, bytes, options, treeSets, itemSets } = useMemo(() => {
-    const doc = pobDocument(t.xml);
-    doc
-      .querySelectorAll(
-        "Import,Notes,NotesTab,Build > PlayerStat,Build > MinionStat",
-      )
-      .forEach((el) => el.remove());
-    for (const item of doc.querySelectorAll("Items > Item")) {
-      const child = Array.from(item.childNodes).find(
-        (n) => n.nodeType === Node.TEXT_NODE,
-      );
-      if (child?.nodeValue)
-        child.nodeValue = child.nodeValue.replace(/^Unique ID:.*$/gim, "");
-    }
+    const doc = cleanBuild(t.xml);
     const skills = doc.querySelector("Skills");
     const set =
       Array.from(doc.querySelectorAll("Skills > SkillSet")).find(
